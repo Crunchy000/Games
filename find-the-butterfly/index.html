@@ -728,7 +728,7 @@ function paintBackdrop() {
     if (picnicImg.complete && picnicImg.naturalWidth) { const h = w * picnicImg.naturalHeight / picnicImg.naturalWidth; g.drawImage(picnicImg, p.x - w / 2, p.y - h * .78, w, h); }
     else { g.fillStyle = '#d4504a'; g.beginPath(); g.ellipse(p.x, p.y, w * .45, w * .14, 0, 0, 6.3); g.fill(); } }
   if (T.night) { g.fillStyle = `rgba(14,20,50,${T.night})`; g.fillRect(0, 0, WORLD_W, WORLD_H); }
-  field.pic = c; field.tod = todNow(); watch(c);
+  field.pic = c; field.tod = todNow(); watch(c); redraw = true;
   paintMiniArt();
 }
 
@@ -909,7 +909,7 @@ const TIPS = [
 const loadingEl = $('loading');
 function makeField(fresh) {
   if (fresh) { S.seed = (Math.random() * 2147483647) | 0; S.hunt = 1; S.found = []; S.clovers = []; S.score = 0; S.shoos = 0; S.hints = 0; save(); }
-  BDPR = Math.min(Math.min(window.devicePixelRatio || 1, 2), Math.sqrt(3.6e6 / (WORLD_W * WORLD_H))) * shrink; healTries = 0;
+  BDPR = backdropScale(); healTries = 0;
   busy = true; $('tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)]; $('loadMsg').textContent = wild() ? 'Sowing the wildflowers…' : 'Growing the rainforest…'; loadingEl.classList.add('show');
   return new Promise(res => setTimeout(() => {
     let plan;
@@ -1061,10 +1061,15 @@ function drawOne(sh, x, y, lift = 0, alpha = 1, open = 1) {   // open: 1 wings f
 }
 // how open the wings are: beating fast in flight, an occasional slow flap at rest
 const wings = (sh, t) => sh.anim && sh.anim.ph !== 'wait' ? Math.abs(Math.cos(t * 26 + sh.id)) : reduceMotion ? 1 : (() => { const p = (t * .5 + sh.id * .37) % 7; return p < 1 ? .35 + .65 * Math.abs(Math.cos(p * Math.PI)) : 1; })();
+let lastDraw = 0, redraw = true;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (document.hidden || !field || !field.pic || loadingEl.classList.contains('show')) { last = now; redraw = true; return; }
+  // drawing the whole scene 60 times a second when nothing is happening wears a phone out: only keep that pace while something moves
+  const lively = redraw || keys.size || pointers.size || leaving.length || bursts.length || hintSheep || Math.abs(targetZoom - zoom) > 1e-4 || Math.abs(targetCamX - camX) > .05 || Math.abs(targetCamY - camY) > .05 || (snowy() && !reduceMotion) || order.some(sh => sh.anim);
+  if (!lively && now - lastDraw < 66) return;
+  lastDraw = now; redraw = false;
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (document.hidden || !field || !field.pic || loadingEl.classList.contains('show')) return;
   const t = now / 1000;
   if (keys.size) { const sp = 520 * dt / zoom, c = clampCam(targetCamX + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * sp, targetCamY + ((keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0)) * sp, targetZoom); targetCamX = c.x; targetCamY = c.y; }
   const ease = Math.min(1, dt * 10);
@@ -1110,13 +1115,18 @@ applyTheme(); renderSound(); layout(); renderHud();
 const firstHelp = firstVisit && !S.seenHelp;
 if (firstHelp) $('ovHelp').classList.add('show');
 /* ---------- a phone can throw away the pictures we paint off screen (in the background, or short of memory): spot it and paint them again ---------- */
-let shrink = 1, healTries = 0, healing = false;
+let shrink = 1, healTries = 0, healing = false, healTimer = 0;
+const LOWMEM = (navigator.deviceMemory || 8) <= 4;   // a phone with little memory gets a lighter painted scene
+const backdropScale = () => Math.min(Math.min(window.devicePixelRatio || 1, 2), Math.sqrt((LOWMEM ? 2.6e6 : 3.6e6) / (WORLD_W * WORLD_H))) * shrink;
+const healSoon = () => { clearTimeout(healTimer); healTimer = setTimeout(() => heal(), 300); };   // coming back fires several events at once: check once
+const probe = document.createElement('canvas'); probe.width = probe.height = 1; const pctx = probe.getContext('2d', { willReadFrequently: true });
+const dropSprites = () => { for (const c of sprites.values()) c.width = c.height = 0; sprites.clear(); };   // hand their memory back straight away
 const lostCtx = g => { try { return !!(g && g.isContextLost && g.isContextLost()); } catch (e) { return false; } };
 function artMissing() {
   if (!field || !field.pic) return false;
   if (!field.pic.width) return true;
   const g = field.pic.getContext('2d'); if (!g || lostCtx(g)) return true;
-  try { return g.getImageData(4, 4, 1, 1).data[3] === 0; } catch (e) { return false; }   // the top corner of the sky is never see-through
+  try { pctx.clearRect(0, 0, 1, 1); pctx.drawImage(field.pic, 4, 4, 1, 1, 0, 0, 1, 1); return pctx.getImageData(0, 0, 1, 1).data[3] === 0; } catch (e) { return false; }   // the top corner of the sky is never see-through
 }
 function watch(c) { if (c && !c.dataset.watched) { c.dataset.watched = 1; c.addEventListener('contextrestored', () => heal(true)); } }
 function heal(force) {
@@ -1125,10 +1135,10 @@ function heal(force) {
   if (!force && !art && !lostCtx(wctx) && !lostCtx(mctx) && !lostCtx(ctx)) return;
   healing = true;
   try {
-    sprites.clear();
+    dropSprites(); redraw = true;
     if (art || force) {
       if (art && healTries++ > 0) shrink = Math.max(.55, shrink * .8);   // it failed again: paint it smaller, so it fits
-      BDPR = Math.min(Math.min(window.devicePixelRatio || 1, 2), Math.sqrt(3.6e6 / (WORLD_W * WORLD_H))) * shrink;
+      BDPR = backdropScale();
       if (field.pic) field.pic.width = field.pic.height = 0; field.pic = null;
       paintBackdrop();
     } else paintMiniArt();
@@ -1138,9 +1148,10 @@ function heal(force) {
   if (artMissing() && healTries < 4) setTimeout(() => heal(), 900);
 }
 [cv, wantCv, mini].forEach(watch);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => heal(), 250); });
-addEventListener('pageshow', () => setTimeout(() => heal(), 250));
-addEventListener('focus', () => setTimeout(() => heal(), 250));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) healSoon(); });
+addEventListener('pageshow', healSoon);
+addEventListener('focus', healSoon);
+addEventListener('resize', () => { redraw = true; });
 setInterval(() => { if (!document.hidden && field && field.pic && (!field.pic.width || lostCtx(field.pic.getContext('2d')) || lostCtx(wctx))) heal(); }, 4000);
 requestAnimationFrame(() => { layout(); makeField(!S.seed); });
 requestAnimationFrame(frame);
@@ -1180,6 +1191,33 @@ if (/[?&]debug\b/.test(location.search)) window.__fts = {
 })();
 </script>
 
+    const c = document.createElement('canvas'), rowH = 120, W2 = 900; c.width = W2 * 2; c.height = list.length * rowH * 2; c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#1a1424;width:' + W2 + 'px';
+    const g = c.getContext('2d'); g.scale(2, 2); const keep = rnd, ks = sparks; rnd = mulberry(11); sparks = [];
+    g.font = '700 13px system-ui'; g.fillStyle = '#e8ddf5';
+    list.forEach(([a, ta, b, tb], r) => {
+      const y = r * rowH, side = (name, tk, x0) => { const pal = PALETTES.find(p => p.n === name), trait = TRAITS.find(t => t.k === tk);
+        ['tower', 'cluster'].forEach((k, i) => { const shape = SHAPES.find(s => s.k === k); formation(g, x0 + 50 + i * 95, y + rowH - 14, -Math.PI / 2, 78, { shape, pal, trait }, null); });
+        g.fillStyle = '#e8ddf5'; g.fillText(name + (tk === 'two' ? ' (two-tone)' : ''), x0 + 210, y + rowH / 2); };
+      side(a, ta, 10); side(b, tb, 460);
+      g.strokeStyle = 'rgba(255,255,255,.15)'; g.beginPath(); g.moveTo(0, y + rowH); g.lineTo(W2, y + rowH); g.stroke();
+    });
+    rnd = keep; sparks = ks; document.body.appendChild(c); return [W2, list.length * rowH];
+  },
+  sheet(only) {
+    const c = document.createElement('canvas'), cw = 80, chh = 82; c.width = cw * SHAPES.length * 2; c.height = chh * PALETTES.length * 2; c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#1a1424;width:' + c.width / 2 + 'px';
+    const g = c.getContext('2d'); g.scale(2, 2); const keep = rnd, ks = sparks; rnd = mulberry(7); sparks = [];
+    PALETTES.forEach((pal, r) => SHAPES.forEach((shape, k) => pal.h.split(' ').includes(shape.k) && formation(g, k * cw + cw / 2, r * chh + chh - 10, -Math.PI / 2, 60, { shape, pal, trait: only ? TRAITS.find(t => t.k === only) : TRAITS[(k + r) % TRAITS.length] }, null)));
+    rnd = keep; sparks = ks; document.body.appendChild(c); return [c.width / 2, c.height / 2];
+  },
+  async bare() {   // the cave with every crystal taken away, to look at the rock and floor
+    const plan = cave.plan, all = new Set((plan.slots || plan.items.filter(i => i.kind === 'f')).map(s => s.i)), keepRnd = rnd, keepM = motes, keepS = sparks;
+    const pic = await paintCave(plan, all); rnd = keepRnd; motes = keepM; sparks = keepS; return pic.toDataURL('image/jpeg', .85);
+  }, lookAt, get cam() { return { x: camX, y: camY, z: zoom, tz: targetZoom }; },
+  toScreen: (x, y) => [(x - camX) * zoom, (y - camY) * zoom], settle() { zoom = targetZoom; camX = targetCamX; camY = targetCamY; },
+};
+
+})();
+</script>
 <script id="pub-kit-says">
 (() => { const pick = el => { try { const l = JSON.parse(el.dataset.lines || '[]'); if (l.length) el.querySelector('span').textContent = l[Math.floor(Math.random() * l.length)]; } catch (e) {} };
   const go = () => { const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => e.isIntersecting && pick(e.target))) : null; document.querySelectorAll('.pk-says').forEach(el => { pick(el); if (io) io.observe(el); }); };

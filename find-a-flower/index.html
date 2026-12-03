@@ -345,7 +345,7 @@ const miniArt = document.createElement('canvas');   // the whole baked meadow, d
 
 let viewW = 0, viewH = 0, worldW = 0, worldH = 0;
 let dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-let bdpr = 1, bakeBudget = 5e6;   // pixels in the baked meadow; halved if a phone can't spare the memory   // the baked meadow's resolution, capped so a big tablet doesn't run out of canvas memory
+let bdpr = 1, bakeBudget = (navigator.deviceMemory || 8) <= 4 ? 3.6e6 : 5e6;   // pixels in the baked meadow; halved if a phone can't spare the memory   // the baked meadow's resolution, capped so a big tablet doesn't run out of canvas memory
 
 // camera pan & zoom
 let zoom = 1.0, targetZoom = 1.0;
@@ -2741,11 +2741,15 @@ function renderMinimap(time) {
     }
 
 let lastTime = performance.now();
+let lastDrawn = 0;
 function loop(now) {
   requestAnimationFrame(loop);
+  if (document.hidden || !worldW || loadingEl.classList.contains('show')) { lastTime = now; return; }
+  // the meadow only sways gently: half pace is plenty unless the view is being moved, and it spares the phone
+  if (!(activePointers.size || keysHeld.size || Math.abs(targetZoom - zoom) > 1e-4 || Math.abs(targetCamX - camX) > .05 || Math.abs(targetCamY - camY) > .05) && now - lastDrawn < 30) return;
+  lastDrawn = now;
   const dt = Math.min((now - lastTime) / 1000, 0.05);
-  lastTime = now;
-  if (document.hidden || !worldW || loadingEl.classList.contains('show')) return;   // nothing to draw under the loading screen
+  lastTime = now;   // nothing to draw under the loading screen
   const time = now * 0.001;
 
   updateCamera(dt);
@@ -3111,11 +3115,13 @@ if (window.ResizeObserver) new ResizeObserver(() => layout()).observe(stage);
 canvas.addEventListener('contextrestored', () => { if (worldW) rebake(); });
 // the baked meadow lives off screen, and a phone can throw it away too (in the background, or short of memory): spot it and bake it again
 { let tries = 0;
-  const lost = () => { const c = backdropCanvas; if (!worldW || !c.width) return false; const g = c.getContext('2d'); try { if (g.isContextLost && g.isContextLost()) return true; for (const [fx, fy] of [[.5, .5], [.2, .8], [.8, .3]]) if (g.getImageData(c.width * fx | 0, c.height * fy | 0, 1, 1).data[3]) return false; return true; } catch (e) { return false; } };
+  const pr = document.createElement('canvas'); pr.width = pr.height = 1; const px = pr.getContext('2d', { willReadFrequently: true });   // read one pixel through a tiny canvas, never the big meadow whole
+  const lost = () => { const c = backdropCanvas; if (!worldW || !c.width) return false; const g = c.getContext('2d'); try { if (g.isContextLost && g.isContextLost()) return true; for (const [fx, fy] of [[.5, .5], [.2, .8], [.8, .3]]) { px.clearRect(0, 0, 1, 1); px.drawImage(c, c.width * fx | 0, c.height * fy | 0, 1, 1, 0, 0, 1, 1); if (px.getImageData(0, 0, 1, 1).data[3]) return false; } return true; } catch (e) { return false; } };
   const heal = () => { if (document.hidden || !lost()) { tries = 0; return; } if (tries++ < 4) rebake(); };
   backdropCanvas.addEventListener('contextrestored', () => { if (worldW) rebake(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(heal, 250); });
-  addEventListener('pageshow', () => setTimeout(heal, 250)); addEventListener('focus', () => setTimeout(heal, 250)); }
+  let timer = 0; const soon = () => { clearTimeout(timer); timer = setTimeout(heal, 300); };   // coming back fires several events at once: check once
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(); });
+  addEventListener('pageshow', soon); addEventListener('focus', soon); }
 
 applyTheme(); renderSound();
 requestAnimationFrame(loop);

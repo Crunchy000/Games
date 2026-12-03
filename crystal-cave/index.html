@@ -1528,7 +1528,7 @@ const loadingEl = $('loading');
 function makeCave(fresh) {
   if (fresh) { S.seed = (Math.random() * 2147483647) | 0; S.hunt = 1; S.found = []; S.fossils = []; S.score = 0; S.misses = 0; S.hints = 0; save(); }
   WORLD_W = S.mode === 'floor' ? 1500 : 1200; WORLD_H = 1150; TOP = S.mode === 'floor' ? 0 : Math.round(WORLD_H * .25); layout();
-  BDPR = Math.min(Math.min(window.devicePixelRatio || 1, 2), Math.sqrt(5.2e6 / (WORLD_W * WORLD_H)));   // the painted cave's resolution, capped to spare a phone's memory
+  BDPR = Math.min(Math.min(window.devicePixelRatio || 1, 2), Math.sqrt(((navigator.deviceMemory || 8) <= 4 ? 3.6e6 : 5.2e6) / (WORLD_W * WORLD_H)));   // the painted cave's resolution, capped to spare a phone's memory (more so on a phone with little)
   busyGen = true; $('tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)]; loadingEl.classList.add('show'); const id = ++genId;
   let plan;
   try { plan = planCave(); } catch (e) { busyGen = false; loadingEl.classList.remove('show'); note('Sorry, that cave caved in. Tap ↻ for another'); return Promise.resolve(); }
@@ -1538,7 +1538,7 @@ function makeCave(fresh) {
   const paint = () => paintCave(plan, removed).catch(() => { if (BDPR > .8) { BDPR *= .75; return paint(); } return null; });
   return paint().then(pic => {
     if (!pic) { if (id === genId) { busyGen = false; loadingEl.classList.remove('show'); note('Sorry, that cave caved in. Tap ↻ for another'); } return; }
-    if (id !== genId) return;
+    if (id !== genId) { pic.width = pic.height = 0; return; }   // overtaken by a newer cave: hand this one's memory back
     if (cave && cave.pic) { cave.pic.width = cave.pic.height = 0; }   // let the old picture go straight away
     cave = { plan, pic, removed }; busyGen = false; hintSlot = null;
     S.fossils = S.fossils.filter(i => i < plan.fossils.length);
@@ -1679,10 +1679,14 @@ function star(x, y, s, c, a) {
   ctx.globalAlpha = a; const gl = ctx.createRadialGradient(x, y, 0, x, y, s * 2.2); gl.addColorStop(0, c); gl.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gl; ctx.fillRect(x - s * 2.2, y - s * 2.2, s * 4.4, s * 4.4);
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x, y - s * 1.6); ctx.quadraticCurveTo(x, y, x + s * 1.6, y); ctx.quadraticCurveTo(x, y, x, y + s * 1.6); ctx.quadraticCurveTo(x, y, x - s * 1.6, y); ctx.quadraticCurveTo(x, y, x, y - s * 1.6); ctx.fill();
 }
+let lastDraw = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (document.hidden || !cave || loadingEl.classList.contains('show')) { last = now; return; }
+  // the glints and dust drift slowly: half pace is plenty unless the view is being moved, and it spares the phone
+  if (!(keys.size || pointers.size || Math.abs(targetZoom - zoom) > 1e-4 || Math.abs(targetCamX - camX) > .05 || Math.abs(targetCamY - camY) > .05) && now - lastDraw < 30) return;
+  lastDraw = now;
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (document.hidden || !cave || loadingEl.classList.contains('show')) return;
   const t = now / 1000;
   // glide the camera towards where it's heading (arrow keys nudge it)
   if (keys.size) { const sp = 520 * dt / zoom, c = clampCam(targetCamX + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * sp, targetCamY + ((keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0)) * sp, targetZoom); targetCamX = c.x; targetCamY = c.y; }
@@ -1731,13 +1735,15 @@ applyTheme(); renderSound(); layout(); renderHud();
 const firstHelp = firstVisit && !S.seenHelp;
 if (firstHelp) $('ovHelp').classList.add('show');
 /* ---------- a phone can throw away the cave we painted off screen (in the background, or short of memory): spot it and paint it again ---------- */
-let healTries = 0;
+let healTries = 0, healTimer = 0;
+const probe = document.createElement('canvas'); probe.width = probe.height = 1; const pctx = probe.getContext('2d', { willReadFrequently: true });
+const healSoon = () => { clearTimeout(healTimer); healTimer = setTimeout(() => heal(), 300); };   // coming back fires several events at once: check once
 const lostCtx = g => { try { return !!(g && g.isContextLost && g.isContextLost()); } catch (e) { return false; } };
 function caveMissing() {
   if (!cave || !cave.pic) return false;
   const p = cave.pic; if (!p.width) return true;
   const g = p.getContext('2d'); if (!g || lostCtx(g)) return true;
-  try { for (const [fx, fy] of [[.5, .5], [.3, .75], [.7, .6]]) if (g.getImageData(p.width * fx | 0, p.height * fy | 0, 1, 1).data[3]) return false; return true; } catch (e) { return false; }   // the rock is never see-through
+  try { for (const [fx, fy] of [[.5, .5], [.3, .75], [.7, .6]]) { pctx.clearRect(0, 0, 1, 1); pctx.drawImage(p, p.width * fx | 0, p.height * fy | 0, 1, 1, 0, 0, 1, 1); if (pctx.getImageData(0, 0, 1, 1).data[3]) return false; } return true; } catch (e) { return false; }   // one pixel at a time through a tiny canvas, so the big picture is never read back whole   // the rock is never see-through
 }
 function heal(force) {
   if (busyGen || !cave || document.hidden) return;
@@ -1745,9 +1751,9 @@ function heal(force) {
   else { healTries = 0; if (lostCtx(wctx)) showTarget(); if (lostCtx(mctx)) paintMiniArt(); }
 }
 for (const c of [cv, wantCv, mini]) c.addEventListener('contextrestored', () => heal());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => heal(), 250); });
-addEventListener('pageshow', () => setTimeout(() => heal(), 250));
-addEventListener('focus', () => setTimeout(() => heal(), 250));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) healSoon(); });
+addEventListener('pageshow', healSoon);
+addEventListener('focus', healSoon);
 setInterval(() => { if (!document.hidden && cave && cave.pic && (!cave.pic.width || lostCtx(cave.pic.getContext('2d')))) heal(); }, 4000);
 requestAnimationFrame(() => { layout(); makeCave(!S.seed); });
 requestAnimationFrame(frame);
