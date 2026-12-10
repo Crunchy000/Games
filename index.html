@@ -543,14 +543,7 @@ html, body { overscroll-behavior:none; }
   // favourites, kept on this device: they come first in every row they're in
   const FAV_KEY = 'bearbean-favourites';
   let favs = []; try { favs = JSON.parse(localStorage.getItem(FAV_KEY) || '[]').filter(s => bySlug[s]); } catch (e) {}
-  // new games are added to the favourites by themselves, once each: take one out and it stays out
-  const SEEN_KEY = 'bearbean-new-seen';
-  let seen = []; try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch (e) {}
-  const fresh = GAMES.filter(g => g.isNew && !seen.includes(g.slug)).map(g => g.slug);
-  if (fresh.length) {
-    favs = fresh.filter(s => !favs.includes(s)).concat(favs);
-    try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); localStorage.setItem(SEEN_KEY, JSON.stringify(seen.concat(fresh))); } catch (e) {}
-  }
+  // only games you heart yourself are favourites: new games just get their 'New' badge
   const isFav = s => favs.includes(s);
   const heart = on => `<svg viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>`;
 
