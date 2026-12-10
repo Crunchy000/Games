@@ -488,6 +488,10 @@ const showSpeed = () => { $('speed').textContent = speed + '×'; $('speed').setA
 $('speed').onclick = () => { speed = speed % 3 + 1; S.speed = speed; showSpeed(); save(); };
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!document.hidden && !BB.asking && !helpOpen() && !over) { for (let k = 0; k < speed && !over; k++) update(dt); } draw(now); requestAnimationFrame(frame); }
 
+// size the page to the screen you can actually see (a phone's address bar changes it), and check again as things settle
+const fitApp = () => { const vv = window.visualViewport, h = Math.round(vv ? vv.height : innerHeight) || innerHeight; document.documentElement.style.setProperty('--app-h', h + 'px'); };
+fitApp(); addEventListener('resize', fitApp); if (window.visualViewport) visualViewport.addEventListener('resize', fitApp);
+addEventListener('orientationchange', () => setTimeout(fitApp, 250)); addEventListener('pageshow', fitApp); [100, 500, 1500].forEach(t => setTimeout(fitApp, t));
 const sysDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 const isDark = () => BB.theme ? BB.theme === 'dark' : !!(sysDark && sysDark.matches);
 function applyTheme() {

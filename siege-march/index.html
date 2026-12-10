@@ -521,6 +521,10 @@ function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now;
   draw(now); requestAnimationFrame(frame); }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
+// size the page to the screen you can actually see (a phone's address bar changes it), and check again as things settle
+const fitApp = () => { const vv = window.visualViewport, h = Math.round(vv ? vv.height : innerHeight) || innerHeight; document.documentElement.style.setProperty('--app-h', h + 'px'); };
+fitApp(); addEventListener('resize', fitApp); if (window.visualViewport) visualViewport.addEventListener('resize', fitApp);
+addEventListener('orientationchange', () => setTimeout(fitApp, 250)); addEventListener('pageshow', fitApp); [100, 500, 1500].forEach(t => setTimeout(fitApp, t));
 const sysDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 const isDark = () => BB.theme ? BB.theme === 'dark' : !!(sysDark && sysDark.matches);
 function applyTheme() {
