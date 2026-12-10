@@ -10,7 +10,7 @@
    - offline: with no connection, pages come from the saved copy, and a page that was never saved falls back to the home page
    - background sync ('bb-save'): finishes saving anything the offline copy is missing, once the connection is back
    - periodic sync ('bb-refresh', about daily, installed app only): checks for a new version and tops up the saved copy */
-const VERSION = 'games-6b3424149c90';
+const VERSION = 'games-7f3495e82cda';
 const STAMPED = 'bb-stamped';
 const FILES = [
   './',
@@ -18,10 +18,12 @@ const FILES = [
   './icons/apple-touch-icon.png?v=0ef76193',
   './icons/bean.png?v=2ef68eca',
   './icons/bear.png?v=406624f3',
+  './icons/card-castle-road.webp?v=17fc113c',
   './icons/card-counting-sheep.webp?v=3863e259',
   './icons/card-find-the-butterfly.webp?v=7300e73e',
   './icons/card-merge-keep.webp?v=43d3861e',
   './icons/card-sheep-wearing-jumpers.webp?v=16137b03',
+  './icons/card-siege-march.webp?v=25956a3e',
   './icons/favicon-32.png?v=aada1fbe',
   './icons/icon-192.png?v=01a66771',
   './icons/icon-512.png?v=2701a8de',
@@ -33,6 +35,7 @@ const FILES = [
   './icons/shortcut-sheep-wearing-jumpers.png?v=04d89d20',
   './bean-2048/',
   './bumble-dash/',
+  './castle-road/',
   './counting-sheep/',
   './crystal-cave/',
   './dot-loop/',
@@ -55,6 +58,7 @@ const FILES = [
   './queen-bean/',
   './sand-sort/',
   './sheep-wearing-jumpers/',
+  './siege-march/',
   './slither-slide/',
   './stack-drop/',
   './sudoku/',
