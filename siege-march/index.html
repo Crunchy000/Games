@@ -63,7 +63,14 @@
   #stage { background:#8fc8ea; }
   .stance { position:absolute; left:10px; top:10px; z-index:2; border:0; border-radius:999px; padding:8px 14px; font:inherit; font-weight:900; font-size:.92rem; cursor:pointer; background:#fbf7f0; color:#3a2a20; box-shadow:0 3px 0 rgba(0,0,0,.18); }
   .stance[aria-pressed="true"] { background:#3a5a8a; color:#fff; }
-  .dist { position:absolute; right:10px; top:12px; z-index:2; background:rgba(251,247,240,.9); color:#3a2a20; font-weight:900; font-size:.85rem; padding:5px 11px; border-radius:999px; pointer-events:none; }
+  .upb { position:absolute; right:10px; top:10px; z-index:2; border:0; border-radius:999px; padding:8px 14px; font:inherit; font-weight:900; font-size:.92rem; cursor:pointer; background:#f2b33a; color:#4a2e08; box-shadow:0 3px 0 rgba(0,0,0,.18); }
+  .uprow { display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; text-align:left; padding:8px 0; border-top:1px solid rgba(0,0,0,.08); }
+  .uprow .ui { font-size:1.6rem; }
+  .uprow b { display:block; font-size:.98rem; }
+  .uprow small { display:block; font-size:.78rem; color:var(--pk-ink-3, #8a7a6a); }
+  .uprow .pk-btn { padding:8px 12px; font-size:.9rem; }
+  .uprow .pk-btn:disabled { opacity:.45; }
+  .dist { position:absolute; left:50%; transform:translateX(-50%); top:56px; z-index:2; background:rgba(251,247,240,.9); color:#3a2a20; font-weight:900; font-size:.85rem; padding:5px 11px; border-radius:999px; pointer-events:none; }
   .cards { width:100%; display:grid; grid-template-columns:repeat(5, 1fr); gap:5px; padding:8px 8px calc(10px + env(safe-area-inset-bottom)); flex:none; }
   .fc { position:relative; overflow:hidden; border:0; border-radius:14px; background:var(--card); color:var(--ink); font:inherit; padding:2px 2px 6px; cursor:pointer; display:flex; flex-direction:column; align-items:center; box-shadow:0 3px 0 rgba(0,0,0,.14), inset 0 0 0 1px rgba(0,0,0,.08); }
   .fc:active { transform:translateY(2px); }
@@ -191,7 +198,7 @@ html, body { overscroll-behavior:none; }
   <div id="stage">
     <canvas id="c"></canvas>
     <div class="note" id="tip" role="status" aria-live="polite"></div>
-    <button class="stance" id="stance" aria-pressed="false">⚔️ Advance</button><div class="dist" id="dist">0 m</div>
+    <button class="stance" id="stance" aria-pressed="false">⚔️ Advance</button><button class="upb" id="bUp">⬆️ Upgrades</button><div class="dist" id="dist">0 m</div>
   </div>
   <div class="cards" id="cards"></div>
 </div>
@@ -204,7 +211,8 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Survive the waves</h3><p>Wave after wave of zombies is marching on Bear and Bean's castle. Send out fighters to stop them, and see how many waves you can survive.</p></section>
     <section class="pk-step"><div class=pk-step-art>🪙</div><h3>Send out fighters</h3><p>Gold trickles in all the time, every zombie stopped pays a bounty and every wave survived pays a bonus. <b>Tap a fighter</b> at the bottom to send one out.</p></section>
     <section class="pk-step"><div class=pk-step-art>⚔️</div><h3>Your army</h3><p><b>Knights</b> are tough and <b>militia</b> are cheap; they hold the front. <b>Archers</b> shoot from behind them, and the <b>ballista</b> and <b>catapult</b> fire from the back.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🛡️</div><h3>Advance or hold</h3><p>Your army keeps in formation. Tap <b>⚔️ Advance</b> to switch to <b>🛡️ Hold</b>, and the line stays put while you build up. Switch back to march on when the way is clear.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🛡️</div><h3>Advance or hold</h3><p>Your army keeps in formation, and new fighters join at the red banner behind the line. Tap <b>⚔️ Advance</b> to switch to <b>🛡️ Hold</b> while you build up. Every 10 m you march pays gold.</p></section>
+    <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger every wave, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury. The game waits while you choose.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧟</div><h3>Watch out</h3><p>Brutes join from wave 3, a battering ram comes every 4th wave and a siege tower full of zombies every 6th. If the castle falls, the siege is over. <b>Drag</b> to look around; tap <b>1×</b> to speed up.</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
@@ -217,6 +225,14 @@ html, body { overscroll-behavior:none; }
   <div class="pk-says" data-lines='["We\u2019ll march further next time, Bear!", "So many zombies. Where do they all come from?", "More knights at the front, I think.", "What a siege! Shall we go again?"]'><img src="../icons/bean.png?v=2ef68eca" alt=""><div><b>Bean</b><span></span></div></div>
   <div class="row2"><button class="btn pk-btn" id="again">Play again</button></div>
 </div></div>
+
+<div class="ov" id="ovUp"><div class="card pk-card">
+  <h2>Upgrades</h2>
+  <p>For every fighter, now and later. You have 🪙 <b id="upGold">0</b>.</p>
+  <div id="upList"></div>
+  <div class="row2"><button class="btn pk-btn" id="upClose">Back to battle</button></div>
+</div></div>
+
 <script id="pub-kit-settings">
 window.BB = (() => {
   const KEY = 'bearbean-settings'; let s = {};
@@ -321,14 +337,19 @@ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v ==
 if (BB.muted === null) BB.muted = S.muted; else S.muted = BB.muted;
 let army, horde, shots, puffs, texts, gold, castle, time, front, kills, cool, spawnT, rams, towersDue, over, anchor = 3, stance = 'advance', nextId = 1, wave = 1, queue = [], breakT = 6;
 const ARMY_MAX = 40;
+let up = { atk: 0, hp: 0, gold: 0 }, marker = 10;
+const UPG = { atk: { name: 'Weapons', what: '+25% damage for every fighter', icon: '⚔️' }, hp: { name: 'Armour', what: '+25% health for every fighter', icon: '🛡️' }, gold: { name: 'Treasury', what: '+30% gold from everything', icon: '🪙' } };
+const upCost = k => Math.round(25 * Math.pow(1.7, up[k]));
+const ATK = () => 1 + .25 * up.atk, HPM = () => 1 + .25 * up.hp, GOLDM = () => 1 + .3 * up.gold;
+const rally = () => Math.max(CASTLE_X + .9, anchor - 5.5);   // where new fighters join: a banner just behind the line
 function save() {
-  if (!over && army) S.run = { time, gold: Math.floor(gold), castle, front, kills, anchor, stance, wave, breakT: queue.length || horde.some(u => !u.dead) ? 3 : breakT, army: army.filter(u => !u.dead).map(u => [u.kind, +u.x.toFixed(2), +u.z.toFixed(2), Math.ceil(u.hp)]), horde: horde.filter(u => !u.dead).map(u => [u.kind, +u.x.toFixed(2), +u.z.toFixed(2), Math.ceil(u.hp), Math.ceil(u.max)]) };
+  if (!over && army) S.run = { time, gold: Math.floor(gold), castle, front, kills, anchor, stance, wave, up, marker, breakT: queue.length || horde.some(u => !u.dead) ? 3 : breakT, army: army.filter(u => !u.dead).map(u => [u.kind, +u.x.toFixed(2), +u.z.toFixed(2), Math.ceil(u.hp)]), horde: horde.filter(u => !u.dead).map(u => [u.kind, +u.x.toFixed(2), +u.z.toFixed(2), Math.ceil(u.hp), Math.ceil(u.max)]) };
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
 }
 const mk = (kind, side, x, z, hp, max) => ({ id: nextId++, kind, side, x, z, hp: hp || U[kind].hp, max: max || hp || U[kind].hp, cd: Math.random() * .5, t: Math.random(), lunge: 0, dead: 0, fight: false, kick: 0 });
-function reset() { army = []; horde = []; shots = []; puffs = []; texts = []; gold = 15; castle = CASTLE_HP; time = 0; front = 2; kills = 0; cool = {}; spawnT = 0; over = false; anchor = 3; wave = 1; queue = []; breakT = 6; camX = -1; hud(); showStance(); tip('Send out fighters from the bottom'); save(); }
-function restore(r) { reset(); Object.assign(window, {}); gold = r.gold; castle = r.castle; time = r.time; front = r.front; kills = r.kills; anchor = r.anchor || Math.max(3, front - 2); stance = r.stance || 'advance'; wave = r.wave || 1; breakT = r.breakT || 3; showStance();
-  army = r.army.map(([k, x, z, hp]) => mk(k, 1, x, z, hp, U[k].hp)); horde = []; camX = Math.max(-1, front - 5); hud(); tip('Welcome back! The siege goes on.'); }   // a wave in progress starts again after a short break
+function reset() { army = []; horde = []; shots = []; puffs = []; texts = []; gold = 15; castle = CASTLE_HP; time = 0; front = 2; kills = 0; cool = {}; spawnT = 0; over = false; anchor = 3; wave = 1; queue = []; breakT = 6; up = { atk: 0, hp: 0, gold: 0 }; marker = 10; camX = -1; hud(); showStance(); tip('Send out fighters from the bottom'); save(); }
+function restore(r) { reset(); Object.assign(window, {}); gold = r.gold; castle = r.castle; time = r.time; front = r.front; kills = r.kills; anchor = r.anchor || Math.max(3, front - 2); stance = r.stance || 'advance'; wave = r.wave || 1; breakT = r.breakT || 3; up = r.up || up; marker = r.marker || Math.max(10, Math.floor((front - 1.4) / 10) * 10 + 10); showStance();
+  army = r.army.map(([k, x, z, hp]) => mk(k, 1, x, z, hp, U[k].hp * HPM())); horde = []; camX = Math.max(-1, front - 5); hud(); tip('Welcome back! The siege goes on.'); }   // a wave in progress starts again after a short break
 
 /* ---------- sound ---------- */
 
@@ -368,7 +389,7 @@ function buildCards() {
 function send(k) {
   audio(); if (over || helpOpen()) return; const u = U[k];
   if ((cool[k] || 0) > 0) return; if (army.filter(x => !x.dead).length >= ARMY_MAX) { tip('Your army is as big as it can get'); SND.no(); return; } if (gold < u.cost) { tip(`A ${u.name.toLowerCase()} costs ${u.cost} gold`); SND.no(); return; }
-  gold -= u.cost; cool[k] = u.cd; army.push(mk(k, 1, CASTLE_X + .9, rand(-1, 1))); SND.place(); hud();
+  gold -= u.cost; cool[k] = u.cd; const f = mk(k, 1, rally(), rand(-1, 1)); f.hp = f.max = U[k].hp * HPM(); army.push(f); SND.place(); hud();
 }
 
 /* ---------- layout and input ---------- */
@@ -379,17 +400,17 @@ function layout() {
 }
 cv.addEventListener('pointerdown', e => { audio(); dragX = pX(e); follow = 99; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => { if (dragX === null) return; const x = pX(e); camX = clamp(camX - (x - dragX) / f / PPU, -1.5, Math.max(front, 4) + 6); dragX = x; });
-const up = () => { if (dragX !== null) { dragX = null; follow = 3; } };
-cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+const release = () => { if (dragX !== null) { dragX = null; follow = 3; } };
+cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
 
 /* ---------- the battle ---------- */
 function update(dt) {
-  time += dt; gold += dt * (1 + Math.min(1, wave * .08)); for (const k in cool) cool[k] = Math.max(0, cool[k] - dt);
+  time += dt; gold += dt * (1 + Math.min(1, wave * .08)) * GOLDM(); for (const k in cool) cool[k] = Math.max(0, cool[k] - dt);
   for (const p of puffs) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 6 * dt; } puffs = puffs.filter(p => p.life > 0);
   for (const t of texts) t.t += dt; texts = texts.filter(t => t.t < 1.4);
   // waves: a set number of zombies, a short break between, and only so many on the field at once
   const k = Math.pow(1.24, wave - 1), edge = Math.max(anchor + viewW * .7, camX + viewW, 7) + 2;
-  if (!queue.length && !horde.some(u => !u.dead) && breakT <= 0) { breakT = 10; const bonus = 5 + wave; gold += bonus; wave++; SND.win(); tip(`Wave ${wave - 1} survived! +${bonus} gold. Next wave in 10 seconds`); if (wave - 1 > S.best) S.best = wave - 1; save(); }
+  if (!queue.length && !horde.some(u => !u.dead) && breakT <= 0) { breakT = 10; const bonus = 5 + wave; gold += bonus; wave++; SND.win(); tip(`Wave ${wave - 1} survived! +${bonus} gold. Spend it on fighters or ⬆️ upgrades`); if (wave - 1 > S.best) S.best = wave - 1; save(); }
   if (breakT > 0) { breakT -= dt; if (breakT <= 0) startWave(); }
   const alive = horde.filter(u => !u.dead).length, cap = Math.min(24, 8 + wave * 2);
   spawnT -= dt; if (queue.length && spawnT <= 0 && alive < cap) { spawnT = Math.max(.45, 1.3 - wave * .06) * rand(.7, 1.3); const q = queue.shift();
@@ -405,6 +426,7 @@ function update(dt) {
   if (stance === 'advance' && ours.length && caught && nearest - anchor > 1.8) anchor += .5 * dt;
   if (nearest < anchor + .2) anchor = Math.max(CASTLE_X + 2.5, Math.min(anchor, nearest + .2));
   if (anchor > front) front = anchor;
+  if (front - 1.4 >= marker) { const b = Math.round((6 + wave) * GOLDM()); gold += b; texts.push({ x: marker + 1.4, s: `${marker} m! +${b}`, t: 0 }); SND.win(); marker += 10; }
   for (const u of ours.concat(theirs)) {
     const Uk = U[u.kind]; u.lunge = Math.max(0, u.lunge - dt * 3); u.kick = Math.max(0, u.kick - dt * 3); u.fight = false; u.moving = false;
     if (u.kind === 'tower') { u.spawn -= dt; if (u.spawn <= 0) { u.spawn = 3.2; if (alive < cap + 4) { const z = mk('zombie', -1, u.x - .4, rand(-1, 1)); z.hp = z.max = U.zombie.hp * k; horde.push(z); } } }
@@ -415,7 +437,7 @@ function update(dt) {
         if (tgt && td <= Uk.range && (!Uk.min || td >= Uk.min)) { u.fight = true; u.cd -= dt; if (u.cd <= 0) { u.cd = 1 / Uk.rate; fire(u, tgt); } }
         moveTo(u, anchor + u.slotX, u.slotZ, Uk.v, dt);
       } else {   // knights and militia: hit anything in reach, charge zombies that come near the line, otherwise hold their place
-        if (tgt && td <= Uk.reach + (U[tgt.kind].engine ? .5 : 0) && Math.abs(tgt.z - u.z) < .7) { u.fight = true; tgt.hp -= Uk.dps * dt; tgt.kick = .3; u.t += dt * .5; if ((u.cd -= dt) <= 0) { u.cd = .55; u.lunge = 1; if (Math.random() < .5) SND.clang(); } if (tgt.hp <= 0) kill(tgt); }
+        if (tgt && td <= Uk.reach + (U[tgt.kind].engine ? .5 : 0) && Math.abs(tgt.z - u.z) < .7) { u.fight = true; tgt.hp -= Uk.dps * ATK() * dt; tgt.kick = .3; u.t += dt * .5; if ((u.cd -= dt) <= 0) { u.cd = .55; u.lunge = 1; if (Math.random() < .5) SND.clang(); } if (tgt.hp <= 0) kill(tgt); }
         else if (tgt && tgt.x < anchor + 1.6) moveTo(u, tgt.x - Uk.reach * .8, tgt.z, Uk.v * 1.15, dt);
         else moveTo(u, anchor + u.slotX, u.slotZ, Uk.v, dt);
       }
@@ -446,17 +468,28 @@ function update(dt) {
   follow -= dt; if (follow <= 0) { const want = clamp(anchor + 1.2 - viewW * .55, -1.5, 1e9); camX += (want - camX) * Math.min(1, dt * 1.6); }
 }
 function fire(u, t) {
-  const Uk = U[u.kind]; u.lunge = 1;
+  const Uk = Object.assign({}, U[u.kind], { dmg: U[u.kind].dmg * ATK() }); u.lunge = 1;
   if (u.kind === 'catapult') { shots.push({ kind: 'boulder', x0: u.x + .3, x1: t.x + t.side * -.1, y0: .6, t: 0, dur: 1.1, dmg: Uk.dmg, splash: Uk.splash }); SND.creak(); }
   else if (u.kind === 'ballista') { shots.push({ kind: 'bolt', x: u.x + .5, y: .45, target: t, dmg: Uk.dmg, speed: 11 }); SND.bolt(); }
   else { shots.push({ kind: 'arrow', x: u.x + .2, y: .55, target: t, dmg: Uk.dmg, speed: 8 }); SND.arrow(); }
 }
 function hurt(o, dmg) { if (o.dead) return; o.hp -= dmg; o.kick = .3; if (o.hp <= 0) kill(o); }
-function kill(o) { if (o.dead) return; o.dead = .001; if (o.side < 0) { kills++; gold += U[o.kind].gold; texts.push({ x: o.x, s: '+' + U[o.kind].gold, t: 0 }); }
+function kill(o) { if (o.dead) return; o.dead = .001; if (o.side < 0) { kills++; const b = Math.round(U[o.kind].gold * (1 + .12 * (wave - 1)) * GOLDM()); gold += b; texts.push({ x: o.x, s: '+' + b, t: 0 }); }
   if (U[o.kind].engine) { burst(o.x, .5, 22, '#8a6a46'); SND.crash(); } else SND.fall(); }
 function gameOver() { over = true; const dist = Math.floor(front - 1.4), best = wave > (S.bestWave || 0); if (best) S.bestWave = wave; S.run = null; save();
   $('oStats').innerHTML = `<div>Wave<b>${wave}</b></div><div>Marched<b>${dist} m</b></div><div>Best<b>${S.bestWave}</b></div>`; $('overT').textContent = best ? 'A new best!' : 'The castle fell!'; $('ovOver').classList.add('show'); }
 $('again').onclick = () => { $('ovOver').classList.remove('show'); reset(); };
+function renderUp() {
+  $('upList').innerHTML = Object.entries(UPG).map(([k, u]) => `<div class="uprow"><span class="ui">${u.icon}</span><div><b>${u.name} ${up[k] ? '· level ' + up[k] : ''}</b><small>${u.what}</small></div><button class="pk-btn" data-up="${k}" ${gold < upCost(k) ? 'disabled' : ''}>🪙 ${upCost(k)}</button></div>`).join('');
+  $('upGold').textContent = Math.floor(gold);
+  $('upList').querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const k = b.dataset.up, c = upCost(k); if (gold < c) return; gold -= c; up[k]++;
+    if (k === 'hp') for (const u of army) if (!u.dead) { const r = HPM() / (1 + .25 * (up.hp - 1)); u.hp *= r; u.max *= r; }
+    SND.win(); hud(); renderUp(); save(); });
+}
+const upOpen = () => $('ovUp').classList.contains('show');
+$('bUp').onclick = () => { audio(); renderUp(); $('ovUp').classList.add('show'); };
+$('upClose').onclick = () => $('ovUp').classList.remove('show');
+$('ovUp').addEventListener('pointerdown', e => { if (e.target === $('ovUp')) $('ovUp').classList.remove('show'); });
 $('stance').onclick = () => { audio(); stance = stance === 'advance' ? 'hold' : 'advance'; showStance(); SND.place(); tip(stance === 'advance' ? 'Advance! The line moves on when the way is clear' : 'Hold the line! Your army stays where it is'); save(); };
 function burst(x, y, n, col) { for (let i = 0; i < n; i++) { const a = Math.random() * 3.14, s = .5 + Math.random() * 1.6; puffs.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 1.5 + .5, life: .6 + Math.random() * .4, col }); } }
 let tipT = 0; function tip(s) { const n = $('tip'); n.textContent = s; n.classList.add('show'); clearTimeout(tipT); tipT = setTimeout(() => n.classList.remove('show'), 3200); }
@@ -487,6 +520,8 @@ function draw(now) {
     if (h > .7) { ctx.fillStyle = h > .85 ? '#f6d63a' : '#f4f0e6'; ctx.beginPath(); ctx.arc(gx + 2, gz - 26, 6, 0, 6.3); ctx.fill(); } }
   // a marker every 10 m
   for (let m = Math.ceil((camX - 1) / 10) * 10; m < camX + viewW + 1; m += 10) { if (m <= 0) continue; const sx = X(m + 1.4), sy = Y(-1.35); ctx.fillStyle = '#7a5a3a'; ctx.fillRect(sx - 4, sy - 60, 8, 60); ctx.fillStyle = '#e8d2a6'; ctx.fillRect(sx - 34, sy - 78, 68, 32); ctx.fillStyle = '#5a3a1a'; ctx.font = '800 22px system-ui'; ctx.textAlign = 'center'; ctx.fillText(m + ' m', sx, sy - 54); }
+  // the rally banner, where new fighters join
+  { const rx = rally(); if (rx > CASTLE_X + 1.5) { const sx = X(rx), sy = Y(-1.15); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(sx - 4, sy - 150, 8, 150); ctx.fillStyle = '#c8433a'; ctx.beginPath(); ctx.moveTo(sx + 4, sy - 148); ctx.lineTo(sx + 64, sy - 132); ctx.lineTo(sx + 4, sy - 112); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(sx + 22, sy - 130, 7, 0, 6.3); ctx.fill(); } }
   // everyone, back to front
   const list = [{ z: -1.3, d: () => spr('castle', CASTLE_X - .3, 0, -1.1, 1, 1.2) }];
   for (const u of army.concat(horde)) list.push({ z: u.z, d: () => drawUnit(u) });
@@ -517,7 +552,7 @@ let last = performance.now(), speed = S.speed || 1, saveT = 0, hudT = 0;
 const showSpeed = () => { $('speed').textContent = speed + '×'; $('speed').setAttribute('aria-label', 'Game speed ' + speed + ' times'); }; showSpeed();
 $('speed').onclick = () => { speed = speed % 3 + 1; S.speed = speed; showSpeed(); save(); };
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (!document.hidden && !BB.asking && !helpOpen() && !over) { for (let k = 0; k < speed && !over; k++) update(dt); if ((hudT -= dt) <= 0) { hudT = .15; hud(); } if ((saveT -= dt) <= 0) { saveT = 3; save(); } }
+  if (!document.hidden && !BB.asking && !helpOpen() && !upOpen() && !over) { for (let k = 0; k < speed && !over; k++) update(dt); if ((hudT -= dt) <= 0) { hudT = .15; hud(); } if ((saveT -= dt) <= 0) { saveT = 3; save(); } }
   draw(now); requestAnimationFrame(frame); }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
@@ -552,7 +587,7 @@ applyTheme(); renderSound();
 addEventListener('resize', layout); if (window.ResizeObserver) new ResizeObserver(layout).observe($('stage'));
 Promise.all(loading).then(() => { buildCards(); layout(); if (S.run && S.run.army) restore(S.run); else reset(); requestAnimationFrame(frame); });
 if (firstVisit || !S.seenHelp) $('ovHelp').classList.add('show');
-if (/[?&]debug\b/.test(location.search)) window.__sm = { get army() { return army; }, get horde() { return horde; }, get gold() { return gold; }, set gold(v) { gold = v; }, get front() { return front; }, get castle() { return castle; }, set castle(v) { castle = v; }, get kills() { return kills; }, get over() { return over; }, send, get time() { return time; }, get wave() { return wave; }, get anchor() { return anchor; }, get queue() { return queue; } };
+if (/[?&]debug\b/.test(location.search)) window.__sm = { get army() { return army; }, get horde() { return horde; }, get gold() { return gold; }, set gold(v) { gold = v; }, get front() { return front; }, get castle() { return castle; }, set castle(v) { castle = v; }, get kills() { return kills; }, get over() { return over; }, send, get time() { return time; }, get up() { return up; }, get marker() { return marker; }, get wave() { return wave; }, get anchor() { return anchor; }, get queue() { return queue; } };
 
 })();
 </script>

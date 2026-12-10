@@ -178,7 +178,7 @@ html, body { overscroll-behavior:none; }
       <button class="ib pk-home" id="bSound" aria-label="Sound"></button>
     </div>
   </header>
-  <div class="info"><div><small>Wave</small><span id="wave">1</span></div><div><small>Castle</small><span id="castleHp">400</span></div><div><small>Gold</small><span id="gold">8</span></div><button class="tool pk-chip sp" id="speed" aria-label="Game speed">1×</button></div>
+  <div class="info"><div><small>Wave</small><span id="wave">1</span></div><div><small>Castle</small><span id="castleHp">400</span></div><div><small>Gold</small><span id="gold">9</span></div><button class="tool pk-chip sp" id="speed" aria-label="Game speed">1×</button></div>
   <div id="stage" aria-label="The battlefield: drag buildings from the shop at the bottom onto the grid in front of the castle">
     <canvas id="c"></canvas>
     <div class="note" id="tip" role="status" aria-live="polite"></div>
@@ -193,9 +193,9 @@ html, body { overscroll-behavior:none; }
   <div class="pk-steps">
     <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Hold the castle</h3><p>Zombies are coming for Bear and Bean's castle. Build defences on the grid in front of it, then press <b>Fight!</b> to face the next wave.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧱</div><h3>Build from the shop</h3><p><b>Drag</b> a building from the shop onto an empty square of the grid. Every building takes one square. The castle takes four, and you can drag it somewhere else too.</p></section>
-    <section class="pk-step"><div class=pk-step-art>✨</div><h3>Merge to grow</h3><p>Drop a building on a <b>matching one</b>, the same kind at the same level, to merge them into a stronger one, up to level 5. You can drag buildings you've placed, too.</p></section>
+    <section class="pk-step"><div class=pk-step-art>✨</div><h3>Merge to grow</h3><p>Drop a building on a <b>matching one</b>, the same kind at the same level, to merge them into one that's stronger than the two put together, up to level 5. Merged barracks and ranges send out more fighters. You can drag buildings you've placed, too.</p></section>
     <section class="pk-step"><div class=pk-step-art>🏹</div><h3>Four kinds</h3><p><b>Ballista</b> towers and <b>catapults</b> fire from where they stand. <b>Archery ranges</b> send out archers, who roam the field shooting from a safe distance. <b>Barracks</b> send out knights to fight up close.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🪙</div><h3>Gold and rerolls</h3><p>You earn gold every wave. Don't like the shop? <b>Reroll</b> it: the first reroll each round is free. Tap <b>1×</b> to speed the fight up to 2× or 3×.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🪙</div><h3>Gold and rerolls</h3><p>You earn gold every wave, and stopping a big zombie or a ram pays too. Don't like the shop? <b>Reroll</b> it: the first reroll each round is free. Tap <b>1×</b> to speed the fight up to 2× or 3×.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧟</div><h3>Zombies attack</h3><p>Zombies go for whatever's in their way. Wrecked buildings are rebuilt after each wave, but if the castle falls, the game is over. A battering ram comes every fourth wave!</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
@@ -284,15 +284,17 @@ function spr(n, x, y, z, alpha = 1, scale = 1) { const im = IMG[n], a = A[n]; if
 /* ---------- the grid: 5 columns, rows 4-9, with the castle in it ---------- */
 const GC = 5, GR0 = 4, GR = 6;
 const TYPES = {
-  ballista: { name: 'Ballista tower', short: 'Ballista', role: 'Fires bolts', w: 1, h: 1, cost: 2, hp: 70,  range: 3.1, rate: 1.1, dmg: 8 },
+  ballista: { name: 'Ballista tower', short: 'Ballista', role: 'Fires bolts', w: 1, h: 1, cost: 3, hp: 70,  range: 3.1, rate: 1.1, dmg: 8 },
   archery:  { name: 'Archery range',  short: 'Archers', role: 'Sends archers', w: 1, h: 1, cost: 3, hp: 90,  unit: 'archer' },
   catapult: { name: 'Catapult',       short: 'Catapult', role: 'Hits a crowd', w: 1, h: 1, cost: 3, hp: 90,  range: 3.6, rate: .38, dmg: 16, splash: .85 },
   barracks: { name: 'Barracks',       short: 'Barracks', role: 'Sends knights', w: 1, h: 1, cost: 4, hp: 150, unit: 'knight' },
   castle:   { name: 'Castle',         w: 2, h: 2, hp: 400 },
 };
 const SHOPKINDS = ['ballista', 'archery', 'catapult', 'barracks'], MAXL = 5;
-const LV = L => Math.pow(1.75, L - 1);
-const UNIT = { knight: { hp: 45, dps: 9, v: .9, reach: .42, spr: 'knight' }, archer: { hp: 26, dps: 0, v: .8, range: 2.7, rate: .9, dmg: 6, spr: 'soldier' } };
+const LV = L => Math.pow(1.75, L - 1);   // a building's toughness
+const POW = L => Math.pow(2.5, L - 1);   // a tower's firepower: a merge is worth more than the two it took
+const UPOW = L => Math.pow(1.5, L - 1);   // each fighter's strength; a level also sends one more
+const UNIT = { knight: { hp: 60, dps: 12, v: .9, reach: .42, spr: 'knight' }, archer: { hp: 26, dps: 0, v: .8, range: 2.7, rate: .9, dmg: 9, spr: 'soldier' } };
 const FOE = { raider: { hp: 26, v: .5, dps: 3.2, spr: 'raider' }, zombie: { hp: 66, v: .32, dps: 5.5, spr: 'zombie' }, ram: { hp: 330, v: .27, dps: 16, ram: true } };
 
 let builds, foes, units, shots, puffs, texts, shop, gold, wave, phase, rerollCost, queue, spawnT, over, castle;
@@ -311,7 +313,7 @@ function restore(r) {
   hud(); tip('Welcome back! Build, merge, then fight.');
 }
 function reset() {
-  builds = []; foes = []; units = []; shots = []; puffs = []; texts = []; gold = 8; wave = 1; phase = 'build'; over = false; queue = [];
+  builds = []; foes = []; units = []; shots = []; puffs = []; texts = []; gold = 9; wave = 1; phase = 'build'; over = false; queue = [];
   castle = { type: 'castle', L: 1, c: 2, r: 3, hp: 400, max: 400, alive: true }; builds.push(castle);
   newShop(true); hud(); tip('Drag a building from the shop onto the grid'); save();
 }
@@ -333,10 +335,10 @@ function startWave() {
   for (let i = 0; i < n; i++) queue.push({ type: wave >= 2 && Math.random() < .3 ? 'zombie' : 'raider', k });
   if (wave % 4 === 0) queue.splice(Math.floor(n / 2), 0, { type: 'ram', k });
   spawnT = .3;
-  for (const b of builds) if (TYPES[b.type].unit) for (let i = 0; i < Math.min(b.L, 4); i++) spawnUnit(b);
+  for (const b of builds) if (TYPES[b.type].unit) for (let i = 0; i < b.L; i++) spawnUnit(b);
   tip(wave % 4 === 0 ? 'A battering ram is coming!' : 'Here they come!'); hud(); SND.horn();
 }
-function spawnUnit(b) { const T = TYPES[b.type], U = UNIT[T.unit], f = fp(b), m = LV(b.L), post = units.filter(u => u.home === b && !u.dead).length % 4;
+function spawnUnit(b) { const T = TYPES[b.type], U = UNIT[T.unit], f = fp(b), m = UPOW(b.L), post = units.filter(u => u.home === b && !u.dead).length % 4;
   SND.march(); units.push({ post, kind: T.unit, home: b, x: f.cx + rand(-.3, .3), z: f.z0 - .25, hp: U.hp * m, max: U.hp * m, m, t: Math.random(), cd: Math.random(), dir: 2, dead: 0 }); }
 function endWave() {
   phase = 'build'; units = []; shots = [];
@@ -464,8 +466,8 @@ function update(dt) {
     let tgt = null, td = 99; for (const e of alive) { const d = Math.hypot(e.x - p.cx, e.z - p.cz); if (d <= range && e.z > -.3 && (d < td)) { td = d; tgt = e; } }
     if (!tgt) continue; b.ang = Math.atan2(tgt.x - p.cx, tgt.z - p.cz);
     if (b.cd <= 0) { b.cd = 1 / (T.rate * (1 + .12 * (b.L - 1)));
-      if (b.type === 'catapult') { const lead = { x: tgt.x, z: tgt.z + tgt.v * 1.0 * (tgt.fight ? 0 : 1) }; shots.push({ kind: 'boulder', x0: p.cx, z0: p.cz, y0: .9, x1: lead.x, z1: lead.z, t: 0, dur: 1.0, dmg: T.dmg * LV(b.L), splash: T.splash }); SND.boulder(); }
-      else { shots.push({ kind: 'bolt', x: p.cx, y: [0, .9, 1.5, 2, 2.3, 2.3][Math.min(b.L, 5)], z: p.cz, target: tgt, dmg: T.dmg * LV(b.L), speed: 9 }); SND.bolt(); } } }
+      if (b.type === 'catapult') { const lead = { x: tgt.x, z: tgt.z + tgt.v * 1.0 * (tgt.fight ? 0 : 1) }; shots.push({ kind: 'boulder', x0: p.cx, z0: p.cz, y0: .9, x1: lead.x, z1: lead.z, t: 0, dur: 1.0, dmg: T.dmg * POW(b.L), splash: T.splash }); SND.boulder(); }
+      else { shots.push({ kind: 'bolt', x: p.cx, y: [0, .9, 1.5, 2, 2.3, 2.3][Math.min(b.L, 5)], z: p.cz, target: tgt, dmg: T.dmg * POW(b.L), speed: 9 }); SND.bolt(); } } }
   for (const s of shots) {
     if (s.kind === 'boulder') { s.t += dt; if (s.t >= s.dur) { s.done = true; burst(s.x1, .1, s.z1, 10, '#b0a490'); SND.land(); for (const e of foes) if (!e.dead && Math.hypot(e.x - s.x1, e.z - s.z1) < s.splash) hurt(e, s.dmg); } continue; }
     const e = s.target; if (!e || e.dead) { s.done = true; continue; }
@@ -482,7 +484,7 @@ function update(dt) {
 function moveTo(u, x, z, v, dt) { const dx = x - u.x, dz = z - u.z, l = Math.hypot(dx, dz) || 1, st = Math.min(l, v * dt); u.x += dx / l * st; u.z += dz / l * st; u.t += dt * v * 2.4; u.dir = dirOf(dx, dz); }
 const dirOf = (dx, dz) => Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2);   // S, E, N, W
 function hurt(e, dmg) { if (e.dead) return; e.hp -= dmg; if (e.hp <= 0) killFoe(e); }
-function killFoe(e) { if (e.dead) return; e.dead = .001; SND.fall(); if (e.type === 'ram') { burst(e.x, .4, e.z, 24, '#8a6a46'); SND.crash(); } }
+function killFoe(e) { if (e.dead) return; e.dead = .001; SND.fall(); const bounty = e.type === 'ram' ? 6 : e.type === 'zombie' ? 1 : 0; if (bounty) { gold += bounty; float(e.x, e.z, '+' + bounty); hud(); } if (e.type === 'ram') { burst(e.x, .4, e.z, 24, '#8a6a46'); SND.crash(); } }
 function killUnit(u) { u.dead = .001; SND.fall(); }
 function breakBuild(b) { b.alive = false; b.hp = 0; const p = fp(b); burst(p.cx, .6, p.cz, 26, '#c2b59a'); SND.crash(); if (b === castle) return; float(p.cx, p.cz, 'Wrecked!'); }
 function gameOver() { over = true; phase = 'over'; const best = wave - 1 > S.best; if (best) S.best = wave - 1; S.run = null; save();
