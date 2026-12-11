@@ -211,7 +211,7 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Survive the waves</h3><p>Wave after wave of zombies is marching on Bear and Bean's castle. Send out fighters to stop them, and see how many waves you can survive.</p></section>
     <section class="pk-step"><div class=pk-step-art>🪙</div><h3>Send out fighters</h3><p>Gold trickles in all the time, every zombie stopped pays a bounty and every wave survived pays a bonus. <b>Tap a fighter</b> at the bottom to send one out.</p></section>
     <section class="pk-step"><div class=pk-step-art>⚔️</div><h3>Your army</h3><p><b>Knights</b> are tough and <b>militia</b> are cheap; they hold the front. <b>Archers</b> shoot from behind them, and the <b>ballista</b> and <b>catapult</b> fire from the back.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🛡️</div><h3>Advance or hold</h3><p>Your army keeps in formation, and new fighters join at the red banner behind the line. Tap <b>⚔️ Advance</b> to switch to <b>🛡️ Hold</b> while you build up. Every 10 m you march pays gold.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🛡️</div><h3>Advance or hold</h3><p>Your army keeps in formation, and new fighters join at the red banner behind the line. Tap <b>⚔️ Advance</b> to switch to <b>🛡️ Hold</b>, and they stand their ground while you build up. Every 10 m you march pays gold. Knights, militia and archers heal slowly out of the fight, and quickly between waves.</p></section>
     <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger every wave, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury. The game waits while you choose.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧟</div><h3>Watch out</h3><p>Brutes join from wave 3, a battering ram comes every 4th wave and a siege tower full of zombies every 6th. If the castle falls, the siege is over. <b>Drag</b> to look around; tap <b>1×</b> to speed up.</p></section>
   </div>
@@ -420,25 +420,30 @@ function update(dt) {
   const rows = {}; for (const u of ours) (rows[u.kind] = rows[u.kind] || []).push(u);
   for (const kd in rows) { const g = rows[kd].sort((a, b) => a.id - b.id), n = g.length; g.forEach((u, i) => { const r = Math.floor(i / 5), c = i % 5, inRank = Math.min(5, n - r * 5);
     u.slotZ = inRank > 1 ? (-1 + 2 * c / (inRank - 1)) * .9 : 0; u.slotX = ROW[kd] - r * .5; }); }
-  // the front line moves on in Advance when the way ahead is clear and the army has caught up; it gives way if zombies break through
+  // the front line moves on in Advance when the way ahead is clear and the army has caught up.
+  // On Hold it never gives ground. In Advance it only falls back, at a walk, if zombies get right past the knights and militia
   const nearest = theirs.reduce((m, u) => Math.min(m, u.x), 1e9);
   const caught = ours.length && ours.every(u => u.x >= anchor + u.slotX - 1.2);
   if (stance === 'advance' && ours.length && caught && nearest - anchor > 1.8) anchor += .5 * dt;
-  if (nearest < anchor + .2) anchor = Math.max(CASTLE_X + 2.5, Math.min(anchor, nearest + .2));
+  if (stance === 'advance' && nearest < anchor - 1.4) anchor = Math.max(CASTLE_X + 2.5, anchor - .35 * dt);
+  // knights, militia and archers bind their wounds: slowly when out of the fight, quickly between waves
+  const rest = breakT > 0 && !theirs.length;
+  for (const u of ours) if (!U[u.kind].engine && u.hp < u.max && (rest || !u.fight)) u.hp = Math.min(u.max, u.hp + u.max * (rest ? .12 : .02) * dt);
   if (anchor > front) front = anchor;
   if (front - 1.4 >= marker) { const b = Math.round((6 + wave) * GOLDM()); gold += b; texts.push({ x: marker + 1.4, s: `${marker} m! +${b}`, t: 0 }); SND.win(); marker += 10; }
   for (const u of ours.concat(theirs)) {
     const Uk = U[u.kind]; u.lunge = Math.max(0, u.lunge - dt * 3); u.kick = Math.max(0, u.kick - dt * 3); u.fight = false; u.moving = false;
     if (u.kind === 'tower') { u.spawn -= dt; if (u.spawn <= 0) { u.spawn = 3.2; if (alive < cap + 4) { const z = mk('zombie', -1, u.x - .4, rand(-1, 1)); z.hp = z.max = U.zombie.hp * k; horde.push(z); } } }
     const foes = u.side > 0 ? theirs : ours; let tgt = null, td = 99;
-    for (const o of foes) { const dx = (o.x - u.x) * u.side; if (dx > -.4 && dx < td) { td = dx; tgt = o; } }
+    const melee = u.side > 0 && !Uk.range;   // our swords also turn on zombies that slip past them, rather than letting them through
+    for (const o of foes) { const dx = (o.x - u.x) * u.side, d = melee ? Math.abs(dx) + (dx < 0 ? .3 : 0) : dx; if (dx > (melee ? -2.2 : -.4) && d < td) { td = d; tgt = o; } }
     if (u.side > 0) {
       if (Uk.range) {   // archers and engines: shoot whatever is in range, and keep creeping to their place while they reload
         if (tgt && td <= Uk.range && (!Uk.min || td >= Uk.min)) { u.fight = true; u.cd -= dt; if (u.cd <= 0) { u.cd = 1 / Uk.rate; fire(u, tgt); } }
         moveTo(u, anchor + u.slotX, u.slotZ, Uk.v, dt);
       } else {   // knights and militia: hit anything in reach, charge zombies that come near the line, otherwise hold their place
         if (tgt && td <= Uk.reach + (U[tgt.kind].engine ? .5 : 0) && Math.abs(tgt.z - u.z) < .7) { u.fight = true; tgt.hp -= Uk.dps * ATK() * dt; tgt.kick = .3; u.t += dt * .5; if ((u.cd -= dt) <= 0) { u.cd = .55; u.lunge = 1; if (Math.random() < .5) SND.clang(); } if (tgt.hp <= 0) kill(tgt); }
-        else if (tgt && tgt.x < anchor + 1.6) moveTo(u, tgt.x - Uk.reach * .8, tgt.z, Uk.v * 1.15, dt);
+        else if (tgt && tgt.x < anchor + 1.6) moveTo(u, tgt.x + (tgt.x < u.x ? 1 : -1) * Uk.reach * .8, tgt.z, Uk.v * 1.15, dt);
         else moveTo(u, anchor + u.slotX, u.slotZ, Uk.v, dt);
       }
       continue;
