@@ -64,6 +64,8 @@
   .stance { position:absolute; left:10px; top:10px; z-index:2; border:0; border-radius:999px; padding:8px 14px; font:inherit; font-weight:900; font-size:.92rem; cursor:pointer; background:#fbf7f0; color:#3a2a20; box-shadow:0 3px 0 rgba(0,0,0,.18); }
   .stance[aria-pressed="true"] { background:#3a5a8a; color:#fff; }
   .upb { position:absolute; right:10px; top:10px; z-index:2; border:0; border-radius:999px; padding:8px 14px; font:inherit; font-weight:900; font-size:.92rem; cursor:pointer; background:#f2b33a; color:#4a2e08; box-shadow:0 3px 0 rgba(0,0,0,.18); }
+  .quit { display:block; margin:12px auto 0; border:0; background:none; font:inherit; font-weight:800; font-size:.85rem; color:var(--pk-ink-3, #8a7a6a); cursor:pointer; padding:6px 10px; border-radius:999px; }
+  .quit.sure { background:#c8433a; color:#fff; }
   .uprow { display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; text-align:left; padding:8px 0; border-top:1px solid rgba(0,0,0,.08); }
   .uprow .ui { font-size:1.6rem; }
   .uprow b { display:block; font-size:.98rem; }
@@ -212,7 +214,7 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>🪙</div><h3>Send out fighters</h3><p>Gold trickles in all the time, every zombie stopped pays a bounty and every wave survived pays a bonus. <b>Tap a fighter</b> at the bottom to send one out.</p></section>
     <section class="pk-step"><div class=pk-step-art>⚔️</div><h3>Your army</h3><p><b>Knights</b> are tough and <b>militia</b> are cheap; they hold the front. <b>Archers</b> shoot from behind them, and the <b>ballista</b> and <b>catapult</b> fire from the back.</p></section>
     <section class="pk-step"><div class=pk-step-art>🛡️</div><h3>Advance or hold</h3><p>Your army keeps in formation, and new fighters join at the red banner behind the line. Tap <b>⚔️ Advance</b> to switch to <b>🛡️ Hold</b>, and they stand their ground while you build up. Every 10 m you march pays gold. Knights, militia and archers heal slowly out of the fight, and quickly between waves.</p></section>
-    <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger every wave, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury. The game waits while you choose.</p></section>
+    <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger every wave, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury. The game waits while you choose. If a battle is lost, you can surrender from there too.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧟</div><h3>Watch out</h3><p>Brutes join from wave 3, a battering ram comes every 4th wave and a siege tower full of zombies every 6th. If the castle falls, the siege is over. <b>Drag</b> to look around; tap <b>1×</b> to speed up.</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
@@ -231,6 +233,7 @@ html, body { overscroll-behavior:none; }
   <p>For every fighter, now and later. You have 🪙 <b id="upGold">0</b>.</p>
   <div id="upList"></div>
   <div class="row2"><button class="btn pk-btn" id="upClose">Back to battle</button></div>
+  <button class="quit" id="quit">🏳️ Surrender</button>
 </div></div>
 
 <script id="pub-kit-settings">
@@ -481,8 +484,8 @@ function fire(u, t) {
 function hurt(o, dmg) { if (o.dead) return; o.hp -= dmg; o.kick = .3; if (o.hp <= 0) kill(o); }
 function kill(o) { if (o.dead) return; o.dead = .001; if (o.side < 0) { kills++; const b = Math.round(U[o.kind].gold * (1 + .12 * (wave - 1)) * GOLDM()); gold += b; texts.push({ x: o.x, s: '+' + b, t: 0 }); }
   if (U[o.kind].engine) { burst(o.x, .5, 22, '#8a6a46'); SND.crash(); } else SND.fall(); }
-function gameOver() { over = true; const dist = Math.floor(front - 1.4), best = wave > (S.bestWave || 0); if (best) S.bestWave = wave; S.run = null; save();
-  $('oStats').innerHTML = `<div>Wave<b>${wave}</b></div><div>Marched<b>${dist} m</b></div><div>Best<b>${S.bestWave}</b></div>`; $('overT').textContent = best ? 'A new best!' : 'The castle fell!'; $('ovOver').classList.add('show'); }
+function gameOver(gaveUp) { over = true; $('ovUp').classList.remove('show'); const dist = Math.floor(front - 1.4), best = wave > (S.bestWave || 0); if (best) S.bestWave = wave; S.run = null; save();
+  $('oStats').innerHTML = `<div>Wave<b>${wave}</b></div><div>Marched<b>${dist} m</b></div><div>Best<b>${S.bestWave}</b></div>`; $('overT').textContent = best ? 'A new best!' : gaveUp ? 'You surrendered' : 'The castle fell!'; $('ovOver').classList.add('show'); }
 $('again').onclick = () => { $('ovOver').classList.remove('show'); reset(); };
 function renderUp() {
   $('upList').innerHTML = Object.entries(UPG).map(([k, u]) => `<div class="uprow"><span class="ui">${u.icon}</span><div><b>${u.name} ${up[k] ? '· level ' + up[k] : ''}</b><small>${u.what}</small></div><button class="pk-btn" data-up="${k}" ${gold < upCost(k) ? 'disabled' : ''}>🪙 ${upCost(k)}</button></div>`).join('');
@@ -492,7 +495,11 @@ function renderUp() {
     SND.win(); hud(); renderUp(); save(); });
 }
 const upOpen = () => $('ovUp').classList.contains('show');
-$('bUp').onclick = () => { audio(); renderUp(); $('ovUp').classList.add('show'); };
+// surrender: tap once, then again to be sure (no pop-up)
+let quitT = 0;
+const quitReset = () => { quitT = 0; $('quit').textContent = '🏳️ Surrender'; $('quit').classList.remove('sure'); };
+$('quit').onclick = () => { if (over) return; if (Date.now() - quitT < 3000) { quitReset(); return gameOver(true); } quitT = Date.now(); $('quit').textContent = 'Tap again to surrender'; $('quit').classList.add('sure'); setTimeout(() => { if (Date.now() - quitT >= 3000) quitReset(); }, 3100); };
+$('bUp').onclick = () => { audio(); renderUp(); quitReset(); $('ovUp').classList.add('show'); };
 $('upClose').onclick = () => $('ovUp').classList.remove('show');
 $('ovUp').addEventListener('pointerdown', e => { if (e.target === $('ovUp')) $('ovUp').classList.remove('show'); });
 $('stance').onclick = () => { audio(); stance = stance === 'advance' ? 'hold' : 'advance'; showStance(); SND.place(); tip(stance === 'advance' ? 'Advance! The line moves on when the way is clear' : 'Hold the line! Your army stays where it is'); save(); };
