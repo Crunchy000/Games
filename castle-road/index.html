@@ -204,7 +204,7 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>🗼</div><h3>Build on the pads</h3><p><b>Pick a tower</b> below, then <b>tap a stone pad</b> beside the road to build it there. Every tower takes one pad; the dearer ones hit harder.</p></section>
     <section class="pk-step"><div class=pk-step-art>🏹</div><h3>Four towers</h3><p><b>Ballista</b> shoots far. <b>Twin gun</b> fires fast at close range. <b>Cannon</b> hits hard with a small blast. <b>Catapult</b> lobs boulders into a crowd.</p></section>
     <section class="pk-step"><div class=pk-step-art>✨</div><h3>Merge to grow</h3><p><b>Drag a tower onto a matching one</b>, the same kind and level, to merge them into a taller, stronger tower and free up a pad. Tap a tower to see its range.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🧟</div><h3>Send the waves</h3><p>Press <b>Send wave</b> when you're ready. Stopping zombies earns gold, and clearing a wave pays a bonus. Every fifth wave a zombie warlord marches in with his guards, and they cost more hearts if they get through. Survive all 20 waves to clear the level and move on to a new road, where the zombies are tougher. Every level has a road of its own. If the castle falls, you can try that level again. Tap <b>1×</b> to speed things up.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🧟</div><h3>Send the waves</h3><p>Press <b>Send wave</b> when you're ready. Stopping zombies earns gold, and clearing a wave pays a bonus. Every fifth wave a zombie warlord marches in with his guards, and they cost an extra heart if they get through. Survive all 20 waves to clear the level and move on to a new road, where the zombies are tougher. Every level has a road of its own. If the castle falls, you can try that level again. Tap <b>1×</b> to speed things up.</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
   <div class="row2"><button class="btn pk-btn" data-close>Let's play</button></div>
@@ -315,7 +315,7 @@ function makeRoad(R) {
     if (fail || x < 1 || x > 4) continue;
     // never alongside itself: a square of road may only touch the squares before and after it
     let touch = false; for (let i = 0; i < p.length && !touch; i++) for (let j = i + 2; j < p.length; j++) if (Math.abs(p[i][0] - p[j][0]) + Math.abs(p[i][1] - p[j][1]) === 1) { touch = true; break; }
-    if (touch || p.length < 18) continue;
+    if (touch || p.length < 21 - Math.floor(tries / 150)) continue;   // long roads give the towers time; settle for shorter only if none will come
     p.push([x, ROWS]); return p;
   }
   return [[1, 0], [1, 1], [1, 2], [2, 2], [3, 2], [4, 2], [4, 3], [4, 4], [4, 5], [3, 5], [2, 5], [1, 5], [1, 6], [1, 7], [1, 8], [2, 8], [3, 8], [4, 8], [4, 9], [4, 10]];
@@ -388,7 +388,7 @@ const KIND = {
 };
 const HEIGHT = [0, .6, 1.2, 1.7, 2.0, 2.0], DMG = [0, 1, 2.2, 4.6, 9.5, 19], MAXL = 5;
 const stat = t => { const k = KIND[t.kind]; return { range: k.range + .25 * (t.L - 1), rate: k.rate * (1 + .12 * (t.L - 1)), dmg: k.dmg * DMG[t.L] }; };
-const FOE = { zombie: { hp: 26, v: .7, gold: .5, spr: 'zombie' }, brute: { hp: 72, v: .45, gold: 1, spr: 'brute' }, guard: { hp: 150, v: .42, gold: 2, spr: 'guard', hearts: 2 }, warlord: { hp: 480, v: .3, gold: 6, spr: 'warlord', hearts: 3, boss: true } };   // every fifth wave a warlord comes with his guards
+const FOE = { zombie: { hp: 26, v: .7, gold: .5, spr: 'zombie' }, brute: { hp: 72, v: .45, gold: 1, spr: 'brute' }, guard: { hp: 85, v: .42, gold: 2, spr: 'guard', hearts: 1, tough: .85 }, warlord: { hp: 260, v: .3, gold: 6, spr: 'warlord', hearts: 2, boss: true, tough: .85 } };   // bosses grow a little slower than the crowd   // every fifth wave a warlord comes with his guards
 
 /* ---------- state, saved between waves ---------- */
 const KEY = 'castleroad', firstVisit = !localStorage.getItem(KEY);
@@ -398,7 +398,8 @@ if (BB.muted === null) BB.muted = S.muted; else S.muted = BB.muted;
 let towers, foes, shots, puffs, texts, gold, hearts, wave, phase, queue, spawnT, over, pick = null;
 // levels: 20 waves each, then on to the next road; every level's zombies are tougher
 const WAVES = 20; let level = 1, retry = true;
-const LK = () => Math.pow(1.4, level - 1);
+const LK = () => Math.pow(1.2, level - 1);   // later levels: tougher zombies, but they pay more too
+const LG = () => 1 + .15 * (level - 1);
 const cleared = () => (level - 1) * WAVES + wave - 1;   // waves beaten in all, for the best score
 function save() {
   if (phase === 'build' && !over) S.run = { level, wave, gold, hearts, towers: towers.map(t => t && [t.kind, t.L]) };
@@ -455,10 +456,10 @@ function drawTowerTo(g, kind, L, x, z, ang, alpha = 1, scale = 1) {
 function startWave() {
   if (phase !== 'build' || over) return; phase = 'fight'; queue = []; const n = 6 + wave * 2, k = Math.pow(1.22, wave - 1) * LK();
   for (let i = 0; i < n; i++) queue.push({ type: (wave >= 3 || level > 1) && Math.random() < Math.min(.5, .3 + .05 * (level - 1)) ? 'brute' : 'zombie', k });
-  if (wave % 5 === 0) { const bosses = wave === WAVES ? 2 : 1; for (let b = 0; b < bosses; b++) { queue.push({ type: 'guard', k }, { type: 'warlord', k }, { type: 'guard', k }); } }   // the last wave brings two
+  if (wave % 5 === 0) queue.push({ type: 'guard', k }, { type: 'warlord', k }, ...(wave === WAVES ? [{ type: 'warlord', k }] : []), { type: 'guard', k });   // the last wave brings two warlords
   spawnT = 0; SND.horn(); tip(wave === WAVES ? 'The last wave: two warlords and their guards!' : wave % 5 === 0 ? 'A zombie warlord is coming, with his guards!' : 'Here they come!'); hud();
 }
-function endWave() { phase = 'build'; if (wave >= WAVES) return levelDone(); const bonus = 3 + Math.floor(wave / 2); gold += bonus; wave++; if (cleared() > S.best) S.best = cleared(); SND.win(); tip(`Wave cleared! +${bonus} gold`); hud(); save(); }
+function endWave() { phase = 'build'; if (wave >= WAVES) return levelDone(); const bonus = Math.round((3 + Math.floor(wave / 2)) * LG()); gold += bonus; wave++; if (cleared() > S.best) S.best = cleared(); SND.win(); tip(`Wave cleared! +${bonus} gold`); hud(); save(); }
 $('send').onclick = () => { audio(); startWave(); };
 
 /* ---------- layout and input ---------- */
@@ -497,7 +498,7 @@ function update(dt) {
   for (const t of texts) t.t += dt; texts = texts.filter(t => t.t < 1.4);
   for (const t of towers) if (t) { t.pop = Math.max(0, t.pop - dt * 2.5); if (t.show) t.show -= dt; }
   if (phase !== 'fight') return;
-  if (queue.length) { spawnT -= dt; if (spawnT <= 0) { const q = queue.shift(), F = FOE[q.type]; foes.push({ type: q.type, s: 0, hp: F.hp * q.k, max: F.hp * q.k, v: F.v, gold: F.gold, t: Math.random(), dead: 0 }); spawnT = q.type === 'brute' ? 1.1 : .8; } }
+  if (queue.length) { spawnT -= dt; if (spawnT <= 0) { const q = queue.shift(), F = FOE[q.type], hp = F.hp * Math.pow(q.k, F.tough || 1); foes.push({ type: q.type, s: 0, hp, max: hp, v: F.v, gold: F.gold * LG(), t: Math.random(), dead: 0 }); spawnT = q.type === 'brute' ? 1.1 : FOE[q.type].boss ? 2.2 : .8; } }
   for (const e of foes) { if (e.dead) { e.dead += dt; continue; } e.s += e.v * dt; e.t += dt * e.v * 2; if (e.s >= GATE) { e.gone = true; hearts -= FOE[e.type].hearts || 1; SND.leak(); hud(); if (hearts <= 0) return gameOver(); } }
   foes = foes.filter(e => !e.gone && e.dead < 1.2);
   towers.forEach((t, i) => { if (!t) return; t.cd -= dt; const st = stat(t), [px, pz] = PADS[i];
@@ -518,7 +519,7 @@ function update(dt) {
   shots = shots.filter(s => !s.done);
   if (!queue.length && !foes.length) endWave();
 }
-function hurt(e, dmg) { if (e.dead) return; e.hp -= dmg; if (e.hp <= 0) { e.dead = .001; const p = along(e.s); e.dx = p.dx; e.dz = p.dz; gold += e.gold; hud(); if (e.gold >= 1) float(p.x, p.z, '+' + e.gold); SND.fall(); if (FOE[e.type].boss) { burst(p.x, .6, p.z, 24, '#7a5aa6'); SND.crash(); } } }
+function hurt(e, dmg) { if (e.dead) return; e.hp -= dmg; if (e.hp <= 0) { e.dead = .001; const p = along(e.s); e.dx = p.dx; e.dz = p.dz; gold += e.gold; hud(); if (e.gold >= 1) float(p.x, p.z, '+' + Math.floor(e.gold)); SND.fall(); if (FOE[e.type].boss) { burst(p.x, .6, p.z, 24, '#7a5aa6'); SND.crash(); } } }
 function overCard(title, stats, btn, from1) { $('overT').textContent = title; $('oStats').innerHTML = stats; $('again').textContent = btn; $('from1').style.display = from1 ? '' : 'none'; $('ovOver').classList.add('show'); }
 function gameOver() { over = true; phase = 'over'; const best = cleared() > S.best; if (best) S.best = cleared(); S.run = null; retry = true; save();
   overCard(best ? 'A new best!' : 'The castle fell!', `<div>Level<b>${level}</b></div><div>Wave<b>${wave}/${WAVES}</b></div><div>Best<b>${S.best} waves</b></div>`, level > 1 ? `Try level ${level} again` : 'Play again', level > 1); }
