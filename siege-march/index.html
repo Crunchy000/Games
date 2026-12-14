@@ -213,11 +213,11 @@ html, body { overscroll-behavior:none; }
   <button class="ib x" data-close aria-label="Close">✕</button>
   <h2>Siege March</h2>
   <div class="pk-steps">
-    <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Take their castle</h3><p>Zombies are marching on Bear and Bean's castle, wave after wave. Send out fighters to stop them, then march 120 m up the road and pull down <b>the zombies' own castle</b>. Can you do it in fewer waves?</p></section>
+    <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Take their castle</h3><p>Zombies are marching on Bear and Bean's castle, wave after wave. Send out fighters to stop them, then march 500 m up the road and pull down <b>the zombies' own castle</b>. Can you do it in fewer waves?</p></section>
     <section class="pk-step"><div class=pk-step-art>🪙</div><h3>Send out fighters</h3><p>Gold trickles in all the time, every zombie stopped pays a bounty and every wave survived pays a bonus. <b>Tap a fighter</b> at the bottom to send one out.</p></section>
     <section class="pk-step"><div class=pk-step-art>⚔️</div><h3>Your army</h3><p><b>Knights</b> hold the front. A <b>drummer</b> behind them makes nearby knights hit harder, take less and mend as they fight. <b>Wizards</b> throw magic bolts, and the <b>ballista</b> and <b>catapult</b> fire from the back.</p></section>
     <section class="pk-step"><div class=pk-step-art>🛡️</div><h3>Advance or hold</h3><p>Your army keeps in formation, and new fighters join at the red banner behind the line. Tap <b>⚔️ Advance</b> to switch to <b>🛡️ Hold</b>, and they stand their ground while you build up. Every 10 m you march pays gold. Knights, drummers and wizards heal slowly out of the fight, and quickly between waves.</p></section>
-    <section class="pk-step"><div class=pk-step-art>⛺</div><h3>Zombie camps</h3><p>Every 30 m up the road there is a <b>zombie camp</b>. It sends out extra zombies while your army is near, so march up and pull it down for a big reward. After the third camp comes their castle.</p></section>
+    <section class="pk-step"><div class=pk-step-art>⛺</div><h3>Zombie camps</h3><p>Every 50 m up the road there is a <b>zombie camp</b>. It sends out extra zombies while your army is near, so march up and pull it down for a big reward. After the ninth camp comes their castle.</p></section>
     <section class="pk-step"><div class=pk-step-art>⭐</div><h3>Veterans and the horn</h3><p>A fighter who sees a whole wave through earns a <b>⭐</b>, up to three, and each makes them tougher and stronger, so keep them alive. Tap <b>📯 Horn</b> to sound the charge: for a few seconds everyone fights harder and the wounded take heart. Then it needs a rest.</p></section>
     <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger every wave, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury. The game waits while you choose. If a battle is lost, you can surrender from there too.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧟</div><h3>Watch out</h3><p>Brutes join from wave 3 and a siege tower full of zombies comes every 6th wave. Every 4th wave brings an <b>ironclad</b>: swords, bolts and boulders glance off its armour, but <b>magic</b> goes straight through, so keep some wizards. <b>Drag</b> to look around; tap <b>1×</b> to speed up.</p></section>
@@ -328,7 +328,7 @@ const U = {
   zombie:   { hp: 30, dps: 6, v: .55, reach: .55, gold: 1 },
   brute:    { hp: 88, dps: 11, v: .4, reach: .6, gold: 3 },
   ironclad: { hp: 240, dps: 22, v: .32, reach: .75, gold: 12, armour: .7, big: true },   // armour turns most of a sword, bolt or boulder; magic hurts it half as much again
-  keep:     { hp: 3500, dps: 0, v: 0, reach: 0, gold: 0, engine: true, boss: true, camp: true },
+  keep:     { hp: 10000, dps: 0, v: 0, reach: 0, gold: 0, engine: true, boss: true, camp: true },
   camp:     { hp: 900, dps: 0, v: 0, reach: 0, gold: 30, engine: true, boss: true, camp: true },
   tower:    { hp: 900, dps: 0, v: .22, reach: 0, gold: 30, engine: true, boss: true },
 };
@@ -349,10 +349,10 @@ if (BB.muted === null) BB.muted = S.muted; else S.muted = BB.muted;
 let army, horde, shots, puffs, texts, gold, castle, time, front, kills, cool, spawnT, rams, towersDue, over, anchor = 3, stance = 'advance', nextId = 1, wave = 1, queue = [], breakT = 6;
 const ARMY_MAX = 40;
 let up = { atk: 0, hp: 0, gold: 0 }, marker = 10;
-// zombie camps: one every 30 m. It sends out zombies while your line is near, until you pull it down
+// zombie camps: one every 50 m. It sends out zombies while your line is near, until you pull it down
 let camps = 0;
-const campX = n => 30 * (n + 1) + 2;
-const KEEP_AT = 3, GOAL = 30 * (KEEP_AT + 1);   // after three camps, the zombies' own castle at 120 m: take it to win
+const campX = n => 50 * (n + 1) + 2;
+const KEEP_AT = 9, GOAL = 50 * (KEEP_AT + 1);   // after nine camps, the zombies' own castle at 500 m: take it to win
 // veterans: a fighter who sees a whole wave through gains a rank (up to three), worth 15% health and damage each
 const RANKS = 3, VET = r => Math.pow(1.15, r || 0);
 // the horn: for a few seconds the army charges, hitting harder and moving faster, and the wounded take heart
@@ -437,7 +437,7 @@ function update(dt) {
   if (breakT > 0) { breakT -= dt; if (breakT <= 0) startWave(); }
   hornT = Math.max(0, hornT - dt); hornCd = Math.max(0, hornCd - dt);
   // the next camp is always waiting up the road
-  if (!horde.some(u => U[u.kind].camp)) { const kp = camps >= KEEP_AT, c = mk(kp ? 'keep' : 'camp', -1, campX(camps), kp ? -1.2 : -.2); c.hp = c.max = kp ? U.keep.hp : U.camp.hp * Math.pow(1.5, camps); c.spawn = 2; horde.push(c); }
+  if (!horde.some(u => U[u.kind].camp)) { const kp = camps >= KEEP_AT, c = mk(kp ? 'keep' : 'camp', -1, campX(camps), kp ? -1.2 : -.2); c.hp = c.max = kp ? U.keep.hp : U.camp.hp * Math.pow(1.3, camps); c.spawn = 2; horde.push(c); }
   const alive = horde.filter(u => !u.dead && !U[u.kind].camp).length, cap = Math.min(24, 8 + wave * 2);
   spawnT -= dt; if (queue.length && spawnT <= 0 && alive < cap) { spawnT = Math.max(.45, 1.3 - wave * .06) * rand(.7, 1.3); const q = queue.shift();
     const z = mk(q, -1, edge + rand(0, 1.2), q === 'tower' ? -.1 : rand(-1, 1)); z.hp = z.max = U[q].hp * k; if (q === 'tower') z.spawn = 3; horde.push(z); if (U[q].engine || U[q].armour) { SND.horn(); tip(q === 'ironclad' ? 'An ironclad! Only magic gets through its armour' : 'A siege tower! Zombies are pouring out of it'); } }
@@ -513,7 +513,7 @@ function fire(u, t) {
 function hurt(o, dmg, magic) { if (o.dead) return; const ar = U[o.kind].armour; if (ar) dmg *= magic ? 1.5 : 1 - ar; o.hp -= dmg; o.kick = .3; if (o.hp <= 0) kill(o); }
 function kill(o) { if (o.dead) return; o.dead = .001;
   if (o.kind === 'keep') { kills++; burst(o.x + 1.2, 1.2, 40, '#6a4a7a'); SND.crash(); return win(); }
-  if (o.kind === 'camp') { camps++; kills++; const b = Math.round((25 + 15 * camps + 3 * wave) * GOLDM()); gold += b; texts.push({ x: o.x, s: `Camp destroyed! +${b}`, t: 0 }); burst(o.x, .6, 30, '#6a4a7a'); SND.crash(); SND.win(); tip(camps >= KEEP_AT ? 'The last camp is down! Their castle is 30 m on' : 'A zombie camp is down! The next is 30 m on'); return; }
+  if (o.kind === 'camp') { camps++; kills++; const b = Math.round((25 + 15 * camps + 3 * wave) * GOLDM()); gold += b; texts.push({ x: o.x, s: `Camp destroyed! +${b}`, t: 0 }); burst(o.x, .6, 30, '#6a4a7a'); SND.crash(); SND.win(); tip(camps >= KEEP_AT ? 'The last camp is down! Their castle is 50 m on' : 'A zombie camp is down! The next is 50 m on'); return; }
   if (o.side < 0) { kills++; const b = Math.round(U[o.kind].gold * (1 + .12 * (wave - 1)) * GOLDM()); gold += b; texts.push({ x: o.x, s: '+' + b, t: 0 }); }
   if (U[o.kind].engine) { burst(o.x, .5, 22, '#8a6a46'); SND.crash(); } else SND.fall(); }
 function gameOver(gaveUp) { over = true; $('ovUp').classList.remove('show'); const dist = Math.floor(front - 1.4), best = wave > (S.bestWave || 0); if (best) S.bestWave = wave; S.run = null; save();
