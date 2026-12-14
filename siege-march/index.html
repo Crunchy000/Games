@@ -360,7 +360,9 @@ let drumT = 0;
 const HORN_T = 6, HORN_CD = 40; let hornT = 0, hornCd = 0;
 const FURY = () => hornT > 0 ? 1.5 : 1;
 const UPG = { atk: { name: 'Weapons', what: '+25% damage for every fighter', icon: '⚔️' }, hp: { name: 'Armour', what: '+25% health for every fighter', icon: '🛡️' }, gold: { name: 'Treasury', what: '+50% gold from everything', icon: '🪙' } };
-const upCost = k => Math.round(25 * Math.pow(1.7, up[k]));
+const upCost = k => Math.round(25 * Math.pow(1.6, up[k]));
+// how much tougher the zombies are each wave: a steady climb, not a compounding one, so upgrades and veterans can keep pace
+const WK = w => 1 + .35 * (w - 1) + .018 * (w - 1) * (w - 1);
 const ATK = () => 1 + .25 * up.atk, HPM = () => 1 + .25 * up.hp, GOLDM = () => 1 + .5 * up.gold;
 const rally = () => Math.max(CASTLE_X + .9, anchor - 5.5);   // where new fighters join: a banner just behind the line
 function save() {
@@ -430,7 +432,7 @@ function update(dt) {
   for (const p of puffs) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 6 * dt; } puffs = puffs.filter(p => p.life > 0);
   for (const t of texts) t.t += dt; texts = texts.filter(t => t.t < 1.4);
   // waves: a set number of zombies, a short break between, and only so many on the field at once
-  const k = Math.pow(1.24, wave - 1), edge = Math.max(anchor + viewW * .7, camX + viewW, 7) + 2;
+  const k = WK(wave), edge = Math.max(anchor + viewW * .7, camX + viewW, 7) + 2;
   if (!queue.length && !horde.some(u => !u.dead && !u.extra && !U[u.kind].camp) && breakT <= 0) { breakT = 10; const bonus = Math.round((10 + 3 * wave) * GOLDM()); gold += bonus; wave++; SND.win();
     let vets = 0; for (const u of army) if (!u.dead && u.inWave) { u.inWave = false; if ((u.rank || 0) < RANKS) { u.rank = (u.rank || 0) + 1; u.max *= 1.15; u.hp *= 1.15; u.pop = 1; vets++; } }
     tip(`Wave ${wave - 1} survived! +${bonus} gold.` + (vets ? ` ${vets} ${vets > 1 ? 'fighters earn' : 'fighter earns'} a ⭐` : ' Spend it on fighters or ⬆️ upgrades')); if (wave - 1 > S.best) S.best = wave - 1; save(); }
@@ -521,12 +523,13 @@ function gameOver(gaveUp) { over = true; $('ovUp').classList.remove('show'); con
 function win() { over = true; $('ovUp').classList.remove('show'); const best = !S.fewest || wave < S.fewest; if (best) S.fewest = wave; if (wave > (S.bestWave || 0)) S.bestWave = wave; S.run = null; save(); SND.win();
   $('oStats').innerHTML = `<div>Taken in<b>${wave} waves</b></div><div>Fewest<b>${S.fewest}</b></div><div>Zombies<b>${kills}</b></div>`; $('overT').textContent = best ? 'Victory! A new record' : 'Victory! Their castle is yours'; $('ovOver').classList.add('show'); }
 $('again').onclick = () => { $('ovOver').classList.remove('show'); reset(); };
+function buyUp(k) { const c = upCost(k); if (gold < c) return false; gold -= c; up[k]++;
+  if (k === 'hp') for (const u of army) if (!u.dead) { const r = HPM() / (1 + .25 * (up.hp - 1)); u.hp *= r; u.max *= r; }
+  hud(); save(); return true; }
 function renderUp() {
   $('upList').innerHTML = Object.entries(UPG).map(([k, u]) => `<div class="uprow"><span class="ui">${u.icon}</span><div><b>${u.name} ${up[k] ? '· level ' + up[k] : ''}</b><small>${u.what}</small></div><button class="pk-btn" data-up="${k}" ${gold < upCost(k) ? 'disabled' : ''}>🪙 ${upCost(k)}</button></div>`).join('');
   $('upGold').textContent = Math.floor(gold);
-  $('upList').querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const k = b.dataset.up, c = upCost(k); if (gold < c) return; gold -= c; up[k]++;
-    if (k === 'hp') for (const u of army) if (!u.dead) { const r = HPM() / (1 + .25 * (up.hp - 1)); u.hp *= r; u.max *= r; }
-    SND.win(); hud(); renderUp(); save(); });
+  $('upList').querySelectorAll('[data-up]').forEach(b => b.onclick = () => { if (buyUp(b.dataset.up)) { SND.win(); renderUp(); } });
 }
 const upOpen = () => $('ovUp').classList.contains('show');
 // surrender: tap once, then again to be sure (no pop-up)
@@ -664,7 +667,7 @@ applyTheme(); renderSound();
 addEventListener('resize', layout); if (window.ResizeObserver) new ResizeObserver(layout).observe($('stage'));
 Promise.all(loading).then(() => { buildCards(); layout(); if (S.run && S.run.army) restore(S.run); else reset(); requestAnimationFrame(frame); });
 if (firstVisit || !S.seenHelp) $('ovHelp').classList.add('show');
-if (/[?&]debug\b/.test(location.search)) window.__sm = { get army() { return army; }, get horde() { return horde; }, get gold() { return gold; }, set gold(v) { gold = v; }, get front() { return front; }, get castle() { return castle; }, set castle(v) { castle = v; }, get kills() { return kills; }, get over() { return over; }, send, get time() { return time; }, get up() { return up; }, get marker() { return marker; }, get wave() { return wave; }, get anchor() { return anchor; }, get queue() { return queue; }, get camps() { return camps; }, get hornT() { return hornT; }, set anchor(v) { anchor = v; }, set wave(v) { wave = v; }, set camps(v) { camps = v; horde = horde.filter(u => !U[u.kind].camp); } };
+if (/[?&]debug\b/.test(location.search)) window.__sm = { get army() { return army; }, get horde() { return horde; }, get gold() { return gold; }, set gold(v) { gold = v; }, get front() { return front; }, get castle() { return castle; }, set castle(v) { castle = v; }, get kills() { return kills; }, get over() { return over; }, send, get time() { return time; }, get up() { return up; }, get marker() { return marker; }, get wave() { return wave; }, get anchor() { return anchor; }, get queue() { return queue; }, get camps() { return camps; }, get hornT() { return hornT; }, set anchor(v) { anchor = v; }, set wave(v) { wave = v; }, set speed(v) { speed = v; }, buyUp, upCost, get stance() { return stance; }, set camps(v) { camps = v; horde = horde.filter(u => !U[u.kind].camp); } };
 
 })();
 </script>
