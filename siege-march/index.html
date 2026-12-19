@@ -398,12 +398,13 @@ const RANKS = 3, VET = r => Math.pow(1.15, r || 0);
 // the horn: for a few seconds the army charges, hitting harder and moving faster, and the wounded take heart
 let drumT = 0, drumFight = false;
 // the marching cadence: while there's a drummer in the army, a two-bar beat plays under the battle, fuller with more drummers and busier in a fight
-const CAD = { bpm: 104, bass: [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0,  1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0], snare: [0,0,0,0, 2,0,0,0, 0,0,0,0, 2,0,1,1,  0,0,0,0, 2,0,0,0, 0,0,1,0, 2,1,1,1] };
+// a plain left-right march: the bass drum on every beat (heavier on the left foot), the snare cracking on 2 and 4, one pickup tap per phrase and no rolls
+const CAD = { bpm: 112, bass: [2,0,0,0, 1,0,0,0, 2,0,0,0, 1,0,0,0,  2,0,0,0, 1,0,0,0, 2,0,0,0, 1,0,0,0], snare: [0,0,0,0, 2,0,0,0, 0,0,0,0, 2,0,0,0,  0,0,0,0, 2,0,0,0, 0,0,1,0, 2,0,0,0] };
 let beatAt = 0, beatStep = 0;
 function cadStep(s, delay, v) {
-  if (CAD.bass[s]) { tone(95, .24, 'sine', .17 * v, -45, delay); hiss(.05, .05 * v, 900, 300, 'lowpass', 1, delay); }
-  const sn = CAD.snare[s] || (drumFight && s % 4 === 2 ? 1 : 0);
-  if (sn) { const a = sn === 2 ? 1 : .45; hiss(.11, .15 * v * a, 3200, 1300, 'bandpass', .9, delay); tone(190, .07, 'triangle', .05 * v * a, -40, delay); }
+  if (CAD.bass[s]) { const b = CAD.bass[s] === 2 ? 1 : .6; tone(95, .24, 'sine', .17 * v * b, -45, delay); hiss(.05, .05 * v * b, 900, 300, 'lowpass', 1, delay); }
+  const sn = CAD.snare[s] || (drumFight && s % 8 === 6 ? 1 : 0);
+  if (sn) { const a = sn === 2 ? 1 : .4; hiss(.11, .15 * v * a, 3200, 1300, 'bandpass', .9, delay); tone(190, .07, 'triangle', .05 * v * a, -40, delay); }
 }
 function cadence() {
   const n = army.filter(u => !u.dead && u.kind === 'drummer').length;
