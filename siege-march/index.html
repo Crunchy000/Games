@@ -222,7 +222,7 @@ html, body { overscroll-behavior:none; }
   <div class="pk-steps">
     <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Take their castle</h3><p>Zombies are marching on Bear and Bean's castle, wave after wave. Send out fighters to stop them, then march 500 m up the road and pull down <b>the zombies' own castle</b>. Can you do it in fewer waves?</p></section>
     <section class="pk-step"><div class=pk-step-art>🪙</div><h3>Send out fighters</h3><p>Gold is earned by fighting: every zombie stopped pays a bounty, every wave survived pays a bonus, and so do camps and the 10 m signposts. <b>Tap a fighter</b> at the bottom to send one out.</p></section>
-    <section class="pk-step"><div class=pk-step-art>⚔️</div><h3>Your army</h3><p><b>Knights</b> hold the front. A <b>drummer</b> behind them makes nearby knights hit harder, shrug off most of every blow and mend as they fight. <b>Wizards</b> throw magic bolts, and the <b>ballista</b> and <b>catapult</b> fire from the back, doing triple damage to camps and castle walls.</p></section>
+    <section class="pk-step"><div class=pk-step-art>⚔️</div><h3>Your army</h3><p><b>Knights</b> hold the front. A <b>drummer</b> behind them beats the march, and makes nearby knights hit harder, shrug off most of every blow and mend as they fight. <b>Wizards</b> throw magic bolts, and the <b>ballista</b> and <b>catapult</b> fire from the back, doing triple damage to camps and castle walls.</p></section>
     <section class="pk-step"><div class=pk-step-art>🛡️</div><h3>Advance, hold or fall back</h3><p>Your army keeps in formation, and new fighters join at the red banner behind the line. Tap <b>⚔️ Advance</b> to switch to <b>🛡️ Hold</b>, and they stand their ground. Tap again to <b>↩️ Fall back</b> towards home. Every 10 m you march pays gold, the first time. Knights, drummers and wizards heal slowly out of the fight, and quickly between waves.</p></section>
     <section class="pk-step"><div class=pk-step-art>🐉</div><h3>Dragons</h3><p>Every 50 m up the road a <b>dragon</b> bars the way, a different one each time. Swords can't hurt it, and every few seconds it breathes over the front of your line, so bring <b>wizards</b>, <b>ballistas</b> and <b>catapults</b>, or use the powers. Slay it for a big reward. After the ninth dragon comes their castle, with a great dragon of its own before the gate. Reach it and the waves stop for the final siege: its garrison pours out while you pull down the walls. It may take more than one assault, but the walls never mend, so fall back out of reach to regroup and go again. </p></section>
     <section class="pk-step"><div class=pk-step-art>⭐</div><h3>Veterans and the horn</h3><p>A fighter who sees a whole wave through earns a <b>⭐</b>, up to three, and each makes them tougher and stronger, so keep them alive. Tap <b>📯 Horn</b> to sound the charge: for a few seconds everyone fights harder and the wounded take heart. Then it needs a rest.</p></section>
@@ -396,7 +396,22 @@ const KEEP_AT = 9, GOAL = 50 * (KEEP_AT + 1);   // after nine camps, the zombies
 // veterans: a fighter who sees a whole wave through gains a rank (up to three), worth 15% health and damage each
 const RANKS = 3, VET = r => Math.pow(1.15, r || 0);
 // the horn: for a few seconds the army charges, hitting harder and moving faster, and the wounded take heart
-let drumT = 0;
+let drumT = 0, drumFight = false;
+// the marching cadence: while there's a drummer in the army, a two-bar beat plays under the battle, fuller with more drummers and busier in a fight
+const CAD = { bpm: 104, bass: [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0,  1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0], snare: [0,0,0,0, 2,0,0,0, 0,0,0,0, 2,0,1,1,  0,0,0,0, 2,0,0,0, 0,0,1,0, 2,1,1,1] };
+let beatAt = 0, beatStep = 0;
+function cadStep(s, delay, v) {
+  if (CAD.bass[s]) { tone(95, .24, 'sine', .17 * v, -45, delay); hiss(.05, .05 * v, 900, 300, 'lowpass', 1, delay); }
+  const sn = CAD.snare[s] || (drumFight && s % 4 === 2 ? 1 : 0);
+  if (sn) { const a = sn === 2 ? 1 : .45; hiss(.11, .15 * v * a, 3200, 1300, 'bandpass', .9, delay); tone(190, .07, 'triangle', .05 * v * a, -40, delay); }
+}
+function cadence() {
+  const n = army.filter(u => !u.dead && u.kind === 'drummer').length;
+  if (!ac || S.muted || !n || over) { beatAt = 0; return; }
+  const step = 60 / CAD.bpm / 4, v = Math.min(1.6, 1 + .15 * (n - 1));
+  if (!beatAt || beatAt < ac.currentTime) beatAt = ac.currentTime + .05;
+  while (beatAt < ac.currentTime + .25) { cadStep(beatStep, beatAt - ac.currentTime, v); beatStep = (beatStep + 1) % 32; beatAt += step; }
+}
 const HORN_T = 6, HORN_CD = 40; let hornT = 0, hornCd = 0;
 const FURY = () => hornT > 0 ? 1.5 : 1;
 const UPG = { atk: { name: 'Weapons', what: '+25% damage for every fighter', icon: '⚔️' }, hp: { name: 'Armour', what: '+25% health for every fighter', icon: '🛡️' }, gold: { name: 'Treasury', what: '+25% gold from everything', icon: '🪙' } };
@@ -606,7 +621,7 @@ function update(dt) {
     if (tgt && Math.abs(tgt.z - u.z) > .25 && td < 2) u.z += Math.sign(tgt.z - u.z) * Math.min(Math.abs(tgt.z - u.z), Uk.v * .7 * dt);   // drift across to meet a fighter
     u.x -= Uk.v * dt; u.t += dt * Uk.v * 2.2; u.moving = true;
   }
-  if (drumming && (drumT -= dt) <= 0) { drumT = 1.3; SND.drum(); }
+  drumFight = drumming;
   // zombies nudge apart so a crowd doesn't stack in one spot
   for (let i = 0; i < mob.length; i++) for (let j = i + 1; j < mob.length; j++) { const p = mob[i], q = mob[j], dx = q.x - p.x, dz = q.z - p.z, dd = Math.hypot(dx, dz * .7);
     if (dd < .4) { const push = (.4 - dd) * .5, sz = dz === 0 ? (i % 2 ? 1 : -1) : Math.sign(dz); p.z = clamp(p.z - sz * push, -1.1, 1.1); q.z = clamp(q.z + sz * push, -1.1, 1.1); if (Math.abs(dx) < .2) q.x += push * .4; } }
@@ -778,7 +793,8 @@ let last = performance.now(), speed = S.speed || 1, saveT = 0, hudT = 0;
 const showSpeed = () => { $('speed').textContent = speed + '×'; $('speed').setAttribute('aria-label', 'Game speed ' + speed + ' times'); }; showSpeed();
 $('speed').onclick = () => { speed = speed % 3 + 1; S.speed = speed; showSpeed(); save(); };
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (!document.hidden && !BB.asking && !helpOpen() && !upOpen() && !over) { for (let k = 0; k < speed && !over; k++) update(dt); if ((hudT -= dt) <= 0) { hudT = .15; hud(); } if ((saveT -= dt) <= 0) { saveT = 3; save(); } }
+  if (!document.hidden && !BB.asking && !helpOpen() && !upOpen() && !over) {
+    cadence(); for (let k = 0; k < speed && !over; k++) update(dt); if ((hudT -= dt) <= 0) { hudT = .15; hud(); } if ((saveT -= dt) <= 0) { saveT = 3; save(); } }
   draw(now); requestAnimationFrame(frame); }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
@@ -813,7 +829,7 @@ applyTheme(); renderSound();
 addEventListener('resize', layout); if (window.ResizeObserver) new ResizeObserver(layout).observe($('stage'));
 Promise.all(loading).then(() => { buildCards(); layout(); if (S.run && S.run.army) restore(S.run); else reset(); requestAnimationFrame(frame); });
 if (firstVisit || !S.seenHelp) $('ovHelp').classList.add('show');
-if (/[?&]debug\b/.test(location.search)) window.__sm = { get army() { return army; }, get horde() { return horde; }, get gold() { return gold; }, set gold(v) { gold = v; }, get front() { return front; }, get castle() { return castle; }, set castle(v) { castle = v; }, get kills() { return kills; }, get over() { return over; }, send, get time() { return time; }, get up() { return up; }, get marker() { return marker; }, get wave() { return wave; }, get anchor() { return anchor; }, get queue() { return queue; }, get camps() { return camps; }, get hornT() { return hornT; }, set anchor(v) { anchor = v; }, set wave(v) { wave = v; }, set speed(v) { speed = v; }, get cool() { return cool; }, get view() { return [camX, viewW]; }, cast, get drops() { return drops; }, get pw() { return pw; }, get pwr() { return pwr; }, get gems() { return gems; }, buyUp, snd: { SND, unmute: () => { S.muted = false; BB.muted = false; audio(); }, get ac() { return ac; }, use: c => { ac = c; NOISE = null; for (const x in lastS) delete lastS[x]; for (const x in lastPlay) delete lastPlay[x]; } }, upCost, get stance() { return stance; }, set camps(v) { camps = v; horde = horde.filter(u => !U[u.kind].camp); } };
+if (/[?&]debug\b/.test(location.search)) window.__sm = { get army() { return army; }, get horde() { return horde; }, get gold() { return gold; }, set gold(v) { gold = v; }, get front() { return front; }, get castle() { return castle; }, set castle(v) { castle = v; }, get kills() { return kills; }, get over() { return over; }, send, get time() { return time; }, get up() { return up; }, get marker() { return marker; }, get wave() { return wave; }, get anchor() { return anchor; }, get queue() { return queue; }, get camps() { return camps; }, get hornT() { return hornT; }, set anchor(v) { anchor = v; }, set wave(v) { wave = v; }, set speed(v) { speed = v; }, get cool() { return cool; }, get view() { return [camX, viewW]; }, cast, get drops() { return drops; }, get pw() { return pw; }, get pwr() { return pwr; }, get gems() { return gems; }, buyUp, snd: { SND, cadStep, get step() { return beatStep; }, unmute: () => { S.muted = false; BB.muted = false; audio(); }, get ac() { return ac; }, use: c => { ac = c; NOISE = null; for (const x in lastS) delete lastS[x]; for (const x in lastPlay) delete lastPlay[x]; } }, upCost, get stance() { return stance; }, set camps(v) { camps = v; horde = horde.filter(u => !U[u.kind].camp); } };
 
 })();
 </script>
