@@ -380,7 +380,7 @@ const HORN_T = 6, HORN_CD = 40; let hornT = 0, hornCd = 0;
 const FURY = () => hornT > 0 ? 1.5 : 1;
 const UPG = { atk: { name: 'Weapons', what: '+25% damage for every fighter', icon: '⚔️' }, hp: { name: 'Armour', what: '+25% health for every fighter', icon: '🛡️' }, gold: { name: 'Treasury', what: '+40% gold from everything', icon: '🪙' } };
 const UPMAX = {};
-const upCost = k => Math.round(25 * Math.pow(1.6, up[k]));   // the treasury pays for itself, so it gets dear fast
+const upCost = k => Math.round(25 * Math.pow(1.6, up[k]));   // all three upgrades: 25 gold, then 1.6 times the last
 // how much tougher the zombies are each wave: a steady climb, not a compounding one, so upgrades and veterans can keep pace
 const WK = w => 1 + .45 * (w - 1) + .022 * (w - 1) * (w - 1);
 // how hard the road is where the line stands: every 11 m is worth what a wave used to be, so holding keeps it steady and falling back makes it easier
