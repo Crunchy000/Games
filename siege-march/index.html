@@ -338,7 +338,7 @@ const U = {
   robot:    { hp: 70, dps: 9, v: .45, reach: .55, gold: 2, resist: { shot: .3, magic: 1.25 } },   // arrows, bolts and boulders bounce off; magic shorts it out
   brute:    { hp: 88, dps: 11, v: .4, reach: .6, gold: 3 },
   ironclad: { hp: 240, dps: 22, v: .32, reach: .75, gold: 12, armour: .7, big: true },   // armour turns most of a sword, bolt or boulder; magic hurts it half as much again
-  keep:     { hp: 120000, dps: 0, v: 0, reach: 0, gold: 0, engine: true, boss: true, camp: true },
+  keep:     { hp: 240000, dps: 0, v: 0, reach: 0, gold: 0, engine: true, boss: true, camp: true },
   dragon:   { hp: 1800, dps: 0, v: 0, reach: 0, gold: 0, engine: true, boss: true, camp: true, dragon: true },   // swords can't touch it: wizards, engines and the powers can
   camp:     { hp: 2250, dps: 0, v: 0, reach: 0, gold: 30, engine: true, boss: true, camp: true },
   tower:    { hp: 900, dps: 0, v: .22, reach: 0, gold: 30, engine: true, boss: true },
@@ -558,7 +558,7 @@ function update(dt) {
   gems = gems.filter(g => !g.done);
   // the next camp is always waiting up the road
   if (!horde.some(u => U[u.kind].camp)) { const kp = camps >= KEEP_AT, c = mk(kp ? 'keep' : 'dragon', -1, campX(camps), kp ? -1.2 : 0); c.max = kp ? U.keep.hp : U.dragon.hp * Math.pow(1.3, camps); c.col = DRAGONS[camps % DRAGONS.length]; c.breathT = 2;
-      if (kp && !guardDown) { const g = mk('dragon', -1, c.x - 1, 0); g.max = g.hp = 2 * U.dragon.hp * Math.pow(1.3, KEEP_AT + 1); g.col = 'red'; g.guard = true; g.breathT = 2; horde.push(g); } c.hp = kp && keepHp ? keepHp : c.max; c.n = 0; c.spawn = 2; horde.push(c); }
+      if (kp && !guardDown) { const g = mk('dragon', -1, c.x - 1, 0); g.max = g.hp = 4 * U.dragon.hp * Math.pow(1.3, KEEP_AT + 1); g.col = 'red'; g.guard = true; g.breathT = 2; horde.push(g); } c.hp = kp && keepHp ? keepHp : c.max; c.n = 0; c.spawn = 2; horde.push(c); }
   const alive = horde.filter(u => !u.dead && !U[u.kind].camp).length, cap = Math.min(24, 8 + Math.round(lv * 2));
   spawnT -= dt; if (queue.length && spawnT <= 0 && alive < cap) { spawnT = Math.max(.45, 1.3 - lv * .06) * rand(.7, 1.3); const q = queue.shift();
     const z = mk(q, -1, edge + rand(0, 1.2), q === 'tower' ? -.1 : rand(-1, 1)); z.hp = z.max = U[q].hp * k; if (q === 'tower') z.spawn = 3; horde.push(z); if (q === 'robot' && !robotSeen) { robotSeen = true; SND.alarm(); tip('Robots! Arrows, bolts and boulders bounce off them: knights and wizards will do'); }
