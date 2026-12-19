@@ -462,7 +462,8 @@ const SND = { place: () => sfx(['footstep00', 'footstep03'], .45, .1), buy: () =
   // the catapult's launch: the supplied recording
   creak: () => { if (!ok('cat', 160)) return; sfx('catapult', .5, .05); },
   // and the boulder coming down: a deep thud and a spray of earth
-  land: () => { if (!ok('land', 120)) return; tone(52, .4, 'sine', .15, -18); hiss(.4, .2, 1400, 140, 'lowpass', .7); sfx('doorClose_3', .2, .1, 0, .6); hiss(.25, .05, 3000, 1500, 'bandpass', .8, .05); },
+  // a boulder coming down: a deep thud and a burst of earth, nothing that rings
+  land: () => { if (!ok('land', 120)) return; tone(52, .4, 'sine', .16, -18); hiss(.4, .2, 1200, 140, 'lowpass', .7); sfx('dropLeather', .3, .05, 0, .5); },
   // magic: a soft rising shimmer as the staff swings, a chime when it lands
   cast: () => { if (!ok('cast', 170)) return; tone(392, .26, 'triangle', .07, 392); tone(588, .22, 'sine', .03, 588, .03); hiss(.26, .09, 2500, 7000, 'bandpass', 4); },
   zap: () => { if (!ok('zap', 130)) return; bell(1047, .34, .07); bell(1568, .28, .045, .05); hiss(.12, .05, 4000, 2000, 'bandpass', 2); },
