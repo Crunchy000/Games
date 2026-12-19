@@ -473,7 +473,9 @@ function buildCards() {
 function send(k) {
   audio(); if (over || helpOpen()) return; const u = U[k];
   if ((cool[k] || 0) > 0) return; if (army.filter(x => !x.dead).length >= ARMY_MAX) { tip('Your army is as big as it can get'); SND.no(); return; } if (gold < u.cost) { tip(`A ${u.name.toLowerCase()} costs ${u.cost} gold`); SND.no(); return; }
-  gold -= u.cost; cool[k] = u.cd; const f = mk(k, 1, stance === 'retreat' ? Math.max(CASTLE_X + .9, Math.min(rally() + 4, anchor + ROW[k] - 1)) : rally(), rand(-1, 1)); f.hp = f.max = U[k].hp * HPM(); army.push(f); SND.place(); hud();
+  gold -= u.cost; cool[k] = u.cd; // new fighters join at the banner (at their place in the line when falling back), but never beyond a zombie that has slipped through: they arrive behind the deepest one and meet it head-on
+  const deep = horde.reduce((m, o) => o.dead || U[o.kind].camp ? m : Math.min(m, o.x), 1e9), at = stance === 'retreat' ? Math.min(rally() + 4, anchor + ROW[k] - 1) : rally();
+  const f = mk(k, 1, Math.max(CASTLE_X + .9, Math.min(at, deep - 1.5)), rand(-1, 1)); f.hp = f.max = U[k].hp * HPM(); army.push(f); SND.place(); hud();
 }
 
 /* ---------- layout and input ---------- */
@@ -558,7 +560,7 @@ function update(dt) {
         moveTo(u, backX(u), u.slotZ, Uk.v * FURY(), dt);
       } else {   // knights and militia: hit anything in reach, charge zombies that come near the line, otherwise hold their place
         if (tgt && td <= Uk.reach + (U[tgt.kind].engine ? .5 : 0) && (U[tgt.kind].camp || Math.abs(tgt.z - u.z) < .7)) { u.fight = true; tgt.hp -= Uk.dps * ATK() * VET(u.rank) * FURY() * (u.drummed ? 1.3 : 1) * (1 - (U[tgt.kind].armour || 0)) * dt; tgt.kick = .3; u.t += dt * .5; if ((u.cd -= dt) <= 0) { u.cd = .55; u.lunge = 1; if (U[tgt.kind].armour) SND.clank(); else if (Math.random() < .5) SND.clang(); } if (tgt.hp <= 0) kill(tgt); }
-        else if (tgt && tgt.x < anchor + (hornT > 0 ? 3.5 : 1.6)) moveTo(u, tgt.x + (tgt.x < u.x ? 1 : -1) * Uk.reach * .8, U[tgt.kind].camp ? u.slotZ : tgt.z, Uk.v * 1.15 * FURY(), dt);
+        else if (tgt && tgt.x < anchor + 1.6) moveTo(u, tgt.x + (tgt.x < u.x ? 1 : -1) * Uk.reach * .8, U[tgt.kind].camp ? u.slotZ : tgt.z, Uk.v * 1.15 * FURY(), dt);
         else moveTo(u, anchor + u.slotX, u.slotZ, Uk.v * FURY(), dt);
       }
       continue;
