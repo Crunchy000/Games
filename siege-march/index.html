@@ -597,9 +597,9 @@ function fire(u, t) {
   else { shots.push({ kind: 'magic', x: u.x + .3, y: .6, target: t, dmg: Uk.dmg, speed: 7 }); SND.cast(); }
 }
 function cast(k) { const P = POW[k]; if (over || pw[k] > 0) return;
-  const near = horde.filter(o => !o.dead && !U[o.kind].camp && o.x > anchor - 2 && o.x < anchor + 12).sort((a, b) => a.x - b.x);
+  const near = horde.filter(o => !o.dead && !U[o.kind].camp && o.x < anchor + 12).sort((a, b) => a.x - b.x);   // the deepest zombies first, even ones that have broken through
   if (!near.length) { tip('No zombies close enough'); SND.no(); return; }
-  const cx = Math.max(anchor + 1.2, near[0].x + 1.6), dmg = P.dmg * U.zombie.hp * WK(LV()) * (1 + .1 * up.atk);
+  const cx = near[0].x + 1.6, dmg = P.dmg * U.zombie.hp * WK(LV()) * (1 + .1 * up.atk);
   for (let i = 0; i < P.n; i++) drops.push({ kind: k, x: cx + rand(-2, 2), z: rand(-1, 1), y: 3.2 + rand(0, 1), vy: P.fall, wait: i / P.n * P.over, dmg });
   pw[k] = P.cd; if (k === 'arrows') SND.volley(); else SND.storm();
   tip(k === 'arrows' ? 'Loose! Arrows rain down on the zombies' : 'A storm of magic breaks over the zombies'); showPowers(); }
