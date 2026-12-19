@@ -597,10 +597,10 @@ function fire(u, t) {
   else { shots.push({ kind: 'magic', x: u.x + .3, y: .6, target: t, dmg: Uk.dmg, speed: 7 }); SND.cast(); }
 }
 function cast(k) { const P = POW[k]; if (over || pw[k] > 0) return;
-  const near = horde.filter(o => !o.dead && !U[o.kind].camp && o.x < anchor + 12).sort((a, b) => a.x - b.x);   // the deepest zombies first, even ones that have broken through
-  if (!near.length) { tip('No zombies close enough'); SND.no(); return; }
-  const cx = near[0].x + 1.6, dmg = P.dmg * U.zombie.hp * WK(LV()) * (1 + .1 * up.atk);
-  for (let i = 0; i < P.n; i++) drops.push({ kind: k, x: cx + rand(-2, 2), z: rand(-1, 1), y: 3.2 + rand(0, 1), vy: P.fall, wait: i / P.n * P.over, dmg });
+  const L = camX + .3, R = camX + viewW - .3, near = horde.filter(o => !o.dead && !U[o.kind].camp && o.x > L && o.x < R).sort((a, b) => a.x - b.x);   // the deepest zombies on screen first, even ones that have broken through
+  if (!near.length) { tip('No zombies on screen'); SND.no(); return; }
+  const cx = Math.max(L + 2, Math.min(R - 2, near[0].x + 1.6)), dmg = P.dmg * U.zombie.hp * WK(LV()) * (1 + .1 * up.atk);
+  for (let i = 0; i < P.n; i++) drops.push({ kind: k, x: Math.max(L, Math.min(R, cx + rand(-2, 2))), z: rand(-1, 1), y: 3.2 + rand(0, 1), vy: P.fall, wait: i / P.n * P.over, dmg });
   pw[k] = P.cd; if (k === 'arrows') SND.volley(); else SND.storm();
   tip(k === 'arrows' ? 'Loose! Arrows rain down on the zombies' : 'A storm of magic breaks over the zombies'); showPowers(); }
 function land(d) { const P = POW[d.kind], magic = d.kind === 'storm';
@@ -770,7 +770,7 @@ applyTheme(); renderSound();
 addEventListener('resize', layout); if (window.ResizeObserver) new ResizeObserver(layout).observe($('stage'));
 Promise.all(loading).then(() => { buildCards(); layout(); if (S.run && S.run.army) restore(S.run); else reset(); requestAnimationFrame(frame); });
 if (firstVisit || !S.seenHelp) $('ovHelp').classList.add('show');
-if (/[?&]debug\b/.test(location.search)) window.__sm = { get army() { return army; }, get horde() { return horde; }, get gold() { return gold; }, set gold(v) { gold = v; }, get front() { return front; }, get castle() { return castle; }, set castle(v) { castle = v; }, get kills() { return kills; }, get over() { return over; }, send, get time() { return time; }, get up() { return up; }, get marker() { return marker; }, get wave() { return wave; }, get anchor() { return anchor; }, get queue() { return queue; }, get camps() { return camps; }, get hornT() { return hornT; }, set anchor(v) { anchor = v; }, set wave(v) { wave = v; }, set speed(v) { speed = v; }, get cool() { return cool; }, cast, get drops() { return drops; }, get pw() { return pw; }, buyUp, snd: { SND, unmute: () => { S.muted = false; BB.muted = false; audio(); }, get ac() { return ac; }, use: c => { ac = c; NOISE = null; for (const x in lastS) delete lastS[x]; for (const x in lastPlay) delete lastPlay[x]; } }, upCost, get stance() { return stance; }, set camps(v) { camps = v; horde = horde.filter(u => !U[u.kind].camp); } };
+if (/[?&]debug\b/.test(location.search)) window.__sm = { get army() { return army; }, get horde() { return horde; }, get gold() { return gold; }, set gold(v) { gold = v; }, get front() { return front; }, get castle() { return castle; }, set castle(v) { castle = v; }, get kills() { return kills; }, get over() { return over; }, send, get time() { return time; }, get up() { return up; }, get marker() { return marker; }, get wave() { return wave; }, get anchor() { return anchor; }, get queue() { return queue; }, get camps() { return camps; }, get hornT() { return hornT; }, set anchor(v) { anchor = v; }, set wave(v) { wave = v; }, set speed(v) { speed = v; }, get cool() { return cool; }, get view() { return [camX, viewW]; }, cast, get drops() { return drops; }, get pw() { return pw; }, buyUp, snd: { SND, unmute: () => { S.muted = false; BB.muted = false; audio(); }, get ac() { return ac; }, use: c => { ac = c; NOISE = null; for (const x in lastS) delete lastS[x]; for (const x in lastPlay) delete lastPlay[x]; } }, upCost, get stance() { return stance; }, set camps(v) { camps = v; horde = horde.filter(u => !U[u.kind].camp); } };
 
 })();
 </script>
