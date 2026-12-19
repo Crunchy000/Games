@@ -10,7 +10,7 @@
    - offline: with no connection, pages come from the saved copy, and a page that was never saved falls back to the home page
    - background sync ('bb-save'): finishes saving anything the offline copy is missing, once the connection is back
    - periodic sync ('bb-refresh', about daily, installed app only): checks for a new version and tops up the saved copy */
-const VERSION = 'games-1a65ee492315';
+const VERSION = 'games-da1868745360';
 const STAMPED = 'bb-stamped';
 const FILES = [
   './',
@@ -23,7 +23,7 @@ const FILES = [
   './icons/card-find-the-butterfly.webp?v=7300e73e',
   './icons/card-merge-keep.webp?v=43d3861e',
   './icons/card-sheep-wearing-jumpers.webp?v=16137b03',
-  './icons/card-siege-march.webp?v=25956a3e',
+  './icons/card-siege-march.webp?v=ed846956',
   './icons/favicon-32.png?v=aada1fbe',
   './icons/icon-192.png?v=01a66771',
   './icons/icon-512.png?v=2701a8de',
