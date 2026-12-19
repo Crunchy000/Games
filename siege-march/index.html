@@ -363,7 +363,7 @@ const ARMY_MAX = 40;
 const FORM_ORDER = ['knight', 'drummer', 'wizard', 'ballista', 'catapult'];
 const FORM = { knight: [5, .5, .9], drummer: [5, .5, .9], wizard: [5, .5, .9], ballista: [3, .8, .8], catapult: [3, .85, .8] };
 // the two powers: a rain of arrows, and a storm of magic bolts, each with its own rest
-const POW = { arrows: { name: 'Arrows', icon: '🏹', cd: 40, n: 36, r: .45, dmg: .4, over: 1.4, fall: 7 }, storm: { name: 'Storm', icon: '✨', cd: 60, n: 12, r: .85, dmg: .9, over: 1.6, fall: 4.5 } };
+const POW = { arrows: { name: 'Arrows', icon: '🏹', cd: 40, n: 36, r: .45, dmg: .3, over: 1.4, fall: 7 }, storm: { name: 'Storm', icon: '✨', cd: 60, n: 12, r: .85, dmg: .65, over: 1.6, fall: 4.5 } };
 let drops = [], robotSeen = false; const pw = { arrows: 0, storm: 0 };
 let up = { atk: 0, hp: 0, gold: 0 }, marker = 10;
 // zombie camps: one every 50 m. It sends out zombies while your line is near, until you pull it down
