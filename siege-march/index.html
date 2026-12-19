@@ -227,7 +227,7 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>⭐</div><h3>Veterans and the horn</h3><p>A fighter who sees a whole wave through earns a <b>⭐</b>, up to three, and each makes them tougher and stronger, so keep them alive. Tap <b>📯 Horn</b> to sound the charge: for a few seconds everyone fights harder and the wounded take heart. Then it needs a rest.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧭</div><h3>The further, the fiercer</h3><p>The zombies get tougher the further up the road your line stands, not as time passes. If a fight is going badly, <b>hold</b> or <b>fall back</b>: the waves there are easier, your fighters earn their ⭐ and you save up for upgrades. Then march on. But taking their castle in fewer waves is the record to beat.</p></section>
     <section class="pk-step"><div class=pk-step-art>🏹</div><h3>Arrows and storm</h3><p>Tap <b>🏹 Arrows</b> for a rain of arrows on the zombies ahead of your line, or <b>✨ Storm</b> for a storm of magic bolts. Robots shrug off arrows and zombies shrug off magic, so pick the right one. Each needs a rest afterwards.</p></section>
-    <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger the further you march, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury, which gets dear fast. The game waits while you choose. If a battle is lost, you can surrender from there too.</p></section>
+    <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger the further you march, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury. The game waits while you choose. If a battle is lost, you can surrender from there too.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧟</div><h3>Watch out</h3><p>Ordinary zombies shrug off half of any magic. <b>Robots</b> join further up the road: arrows, bolts and boulders bounce off them, so send knights and wizards. Brutes join early on and a siege tower full of zombies comes now and then. Every 4th wave brings an <b>ironclad</b>: swords, bolts and boulders glance off its armour, but <b>magic</b> goes straight through, so keep some wizards. <b>Drag</b> to look around; tap <b>1×</b> to speed up.</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
@@ -378,9 +378,9 @@ const RANKS = 3, VET = r => Math.pow(1.15, r || 0);
 let drumT = 0;
 const HORN_T = 6, HORN_CD = 40; let hornT = 0, hornCd = 0;
 const FURY = () => hornT > 0 ? 1.5 : 1;
-const UPG = { atk: { name: 'Weapons', what: '+25% damage for every fighter', icon: '⚔️' }, hp: { name: 'Armour', what: '+25% health for every fighter', icon: '🛡️' }, gold: { name: 'Treasury', what: '+40% gold from everything, but each level costs 1.8 times the last', icon: '🪙' } };
+const UPG = { atk: { name: 'Weapons', what: '+25% damage for every fighter', icon: '⚔️' }, hp: { name: 'Armour', what: '+25% health for every fighter', icon: '🛡️' }, gold: { name: 'Treasury', what: '+40% gold from everything', icon: '🪙' } };
 const UPMAX = {};
-const upCost = k => k === 'gold' ? Math.round(30 * Math.pow(1.8, up.gold)) : Math.round(25 * Math.pow(1.6, up[k]));   // the treasury pays for itself, so it gets dear fast
+const upCost = k => Math.round(25 * Math.pow(1.6, up[k]));   // the treasury pays for itself, so it gets dear fast
 // how much tougher the zombies are each wave: a steady climb, not a compounding one, so upgrades and veterans can keep pace
 const WK = w => 1 + .45 * (w - 1) + .022 * (w - 1) * (w - 1);
 // how hard the road is where the line stands: every 11 m is worth what a wave used to be, so holding keeps it steady and falling back makes it easier
