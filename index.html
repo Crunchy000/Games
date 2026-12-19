@@ -612,13 +612,15 @@ html, body { overscroll-behavior:none; }
   const txt = document.getElementById('verTxt'), bU = document.getElementById('bUpd'), bR = document.getElementById('bReset');
   const mine = () => new Promise(res => { const c = navigator.serviceWorker.controller; if (!c) return res(null); const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); c.postMessage('version', [ch.port2]); setTimeout(() => res(null), 1500); });
   const live = async () => { try { const t = await (await fetch('sw.js?check=' + Date.now(), { cache: 'no-store' })).text(); return (t.match(/games-[0-9a-f]{12}/) || [null])[0]; } catch (e) { return null; } };
-  const short = v => v ? v.slice(6, 12) : 'not saved yet';
+  const short = v => v ? v.slice(6, 12) : '(saving games for offline play…)';
   async function show() {
     const [m, l] = await Promise.all([mine(), navigator.onLine ? live() : null]);
-    txt.textContent = `Version ${short(m)}` + (!m || !l ? '' : m === l ? ' · up to date' : ' · a newer version is ready');
+    txt.textContent = !m ? 'Saving games for offline play…' : `Version ${short(m)}` + (!l ? '' : m === l ? ' · up to date' : ' · a newer version is ready');
     return { m, l };
   }
+  setTimeout(show, 800);   // say something straight away, even while the offline copy is still being saved
   navigator.serviceWorker.ready.then(() => setTimeout(show, 400)).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(show, 300));
   bU.addEventListener('click', async () => {
     bU.disabled = true; txt.textContent = 'Checking…';
     try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
