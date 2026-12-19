@@ -359,6 +359,9 @@ if (S.rules !== 3) { S.run = null; S.best = 0; S.bestWave = 0; S.fewest = 0; S.s
 if (BB.muted === null) BB.muted = S.muted; else S.muted = BB.muted;
 let army, horde, shots, puffs, texts, gold, castle, time, front, kills, cool, spawnT, rams, towersDue, over, anchor = 3, stance = 'advance', nextId = 1, wave = 1, queue = [], breakT = 6;
 const ARMY_MAX = 40;
+// the formation, front to back: how many abreast, how deep a rank is, and how wide the rank spreads
+const FORM_ORDER = ['knight', 'drummer', 'wizard', 'ballista', 'catapult'];
+const FORM = { knight: [5, .5, .9], drummer: [5, .5, .9], wizard: [5, .5, .9], ballista: [3, .8, .8], catapult: [3, .85, .8] };
 // the two powers: a rain of arrows, and a storm of magic bolts, each with its own rest
 const POW = { arrows: { name: 'Arrows', icon: '🏹', cd: 40, n: 36, r: .45, dmg: .4, over: 1.4, fall: 7 }, storm: { name: 'Storm', icon: '✨', cd: 60, n: 12, r: .85, dmg: .9, over: 1.6, fall: 4.5 } };
 let drops = [], robotSeen = false; const pw = { arrows: 0, storm: 0 };
@@ -512,9 +515,15 @@ function update(dt) {
   // the formation: knights in front, drummers behind them, then wizards, with the siege engines at the back; up to five abreast, extra ranks behind.
   // Whoever is frontmost stands on the line itself, so with no knights the drummers or wizards hold it rather than leaving a gap that looks like a breach
   const rows = {}; for (const u of ours) (rows[u.kind] = rows[u.kind] || []).push(u);
-  const top = Math.max(-99, ...Object.keys(rows).map(kd => ROW[kd]));
-  for (const kd in rows) { const g = rows[kd].sort((a, b) => a.id - b.id), n = g.length; g.forEach((u, i) => { const r = Math.floor(i / 5), c = i % 5, inRank = Math.min(5, n - r * 5);
-    u.slotZ = inRank > 1 ? (-1 + 2 * c / (inRank - 1)) * .9 : 0; u.slotX = ROW[kd] - top - r * .5; }); }
+  // each group stands just behind the one in front, however many ranks it has, so big groups don't spill into the next and missing ones leave no hole.
+  // Veterans take the front ranks of their group; the big engines go three abreast with deeper ranks
+  { let x = 0, prev = 0;
+    for (const kd of FORM_ORDER) { const g = rows[kd]; if (!g) continue; const [across, depth, w] = FORM[kd], n = g.length;
+      if (prev) x -= (prev + depth) / 2 + .1;
+      g.sort((a, b) => (b.rank || 0) - (a.rank || 0) || a.id - b.id);
+      g.forEach((u, i) => { const r = Math.floor(i / across), c = i % across, inRank = Math.min(across, n - r * across);
+        u.slotZ = inRank > 1 ? (-1 + 2 * c / (inRank - 1)) * w * (inRank / across) ** .5 : 0; u.slotX = x - r * depth; if (U[kd].range) u.slotX = Math.max(u.slotX, 1.2 - U[kd].range); });   // never so far back it can't reach the front
+      x -= (Math.ceil(n / across) - 1) * depth; prev = depth; } }
   // the front line moves on in Advance when the way ahead is clear and the army has caught up.
   // On Hold it never gives ground. In Advance it only falls back, at a walk, if zombies get right past the knights and militia
   const nearest = theirs.reduce((m, u) => Math.min(m, u.x + (U[u.kind].camp ? .9 : 0)), 1e9);   // the line walks right up to a camp
