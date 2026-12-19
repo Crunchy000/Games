@@ -13,11 +13,16 @@
   // keep installed copies current: check for a new version whenever the app comes back to the front,
   // and switch to it straight away if it lands just after opening, otherwise after the app has been away a while
   const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let swap = false, away = 0;
-  addEventListener('load', () => navigator.serviceWorker.register('../sw.js').then(reg => {
+  // updates are installed from an address that carries the new version's number, so no cache on the way (the browser's or Cloudflare's) can hand back an old copy
+  const SW = '../sw.js';
+  addEventListener('load', () => navigator.serviceWorker.getRegistration().then(r => r || navigator.serviceWorker.register(SW)).then(reg => {
+    const fresh = () => fetch(SW + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const v = (t.match(/games-([0-9a-f]{12})/) || [])[1], w = reg.installing || reg.waiting || reg.active;
+      if (v && !(w && w.scriptURL.includes(v))) return navigator.serviceWorker.register(SW + '?v=' + v); }).catch(() => {});
+    fresh();
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') { away = Date.now(); return; }
       if (swap && Date.now() - away > 30000) { location.reload(); return; }
-      reg.update().catch(() => {});
+      fresh();
     });
   }).catch(() => {}));
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || swap) return; swap = true; if (Date.now() - t0 < 10000) location.reload(); });
