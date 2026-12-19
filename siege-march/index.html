@@ -63,6 +63,7 @@
   #stage { background:#8fc8ea; }
   .stance { position:absolute; left:10px; top:10px; z-index:2; border:0; border-radius:999px; padding:8px 14px; font:inherit; font-weight:900; font-size:.92rem; cursor:pointer; background:#fbf7f0; color:#3a2a20; box-shadow:0 3px 0 rgba(0,0,0,.18); }
   .stance[aria-pressed="true"] { background:#3a5a8a; color:#fff; }
+  .stance[data-s="retreat"] { background:#8a5a2a; }
   .horn { position:absolute; left:10px; top:54px; z-index:2; border:0; border-radius:999px; padding:8px 14px; font:inherit; font-weight:900; font-size:.92rem; cursor:pointer; background:#c8433a; color:#fff; box-shadow:0 3px 0 rgba(0,0,0,.18); }
   .horn:disabled { background:#d8cfc2; color:#7a6a5a; cursor:default; }
   .horn.on { background:#f2b33a; color:#4a2e08; }
@@ -216,10 +217,11 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Take their castle</h3><p>Zombies are marching on Bear and Bean's castle, wave after wave. Send out fighters to stop them, then march 500 m up the road and pull down <b>the zombies' own castle</b>. Can you do it in fewer waves?</p></section>
     <section class="pk-step"><div class=pk-step-art>🪙</div><h3>Send out fighters</h3><p>Gold trickles in all the time, every zombie stopped pays a bounty and every wave survived pays a bonus. <b>Tap a fighter</b> at the bottom to send one out.</p></section>
     <section class="pk-step"><div class=pk-step-art>⚔️</div><h3>Your army</h3><p><b>Knights</b> hold the front. A <b>drummer</b> behind them makes nearby knights hit harder, shrug off most of every blow and mend as they fight. <b>Wizards</b> throw magic bolts, and the <b>ballista</b> and <b>catapult</b> fire from the back, doing triple damage to camps and castle walls.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🛡️</div><h3>Advance or hold</h3><p>Your army keeps in formation, and new fighters join at the red banner behind the line. Tap <b>⚔️ Advance</b> to switch to <b>🛡️ Hold</b>, and they stand their ground while you build up. Every 10 m you march pays gold. Knights, drummers and wizards heal slowly out of the fight, and quickly between waves.</p></section>
-    <section class="pk-step"><div class=pk-step-art>⛺</div><h3>Zombie camps</h3><p>Every 50 m up the road there is a <b>zombie camp</b>. It sends out extra zombies while your army is near, so march up and pull it down for a big reward. After the ninth camp comes their castle. Reach it and the waves stop for the final siege: its garrison pours out while you pull down the walls. The sooner you get there, the weaker the garrison.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🛡️</div><h3>Advance, hold or fall back</h3><p>Your army keeps in formation, and new fighters join at the red banner behind the line. Tap <b>⚔️ Advance</b> to switch to <b>🛡️ Hold</b>, and they stand their ground. Tap again to <b>↩️ Fall back</b> towards home. Every 10 m you march pays gold, the first time. Knights, drummers and wizards heal slowly out of the fight, and quickly between waves.</p></section>
+    <section class="pk-step"><div class=pk-step-art>⛺</div><h3>Zombie camps</h3><p>Every 50 m up the road there is a <b>zombie camp</b>. It sends out extra zombies while your army is near, so march up and pull it down for a big reward. After the ninth camp comes their castle. Reach it and the waves stop for the final siege: its garrison pours out while you pull down the walls. It may take more than one assault, but the walls never mend, so fall back out of reach to regroup and go again. </p></section>
     <section class="pk-step"><div class=pk-step-art>⭐</div><h3>Veterans and the horn</h3><p>A fighter who sees a whole wave through earns a <b>⭐</b>, up to three, and each makes them tougher and stronger, so keep them alive. Tap <b>📯 Horn</b> to sound the charge: for a few seconds everyone fights harder and the wounded take heart. Then it needs a rest.</p></section>
-    <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger every wave, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury. The game waits while you choose. If a battle is lost, you can surrender from there too.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🧭</div><h3>The further, the fiercer</h3><p>The zombies get tougher the further up the road your line stands, not as time passes. If a fight is going badly, <b>hold</b> or <b>fall back</b>: the waves there are easier, your fighters earn their ⭐ and you save up for upgrades. Then march on. But taking their castle in fewer waves is the record to beat.</p></section>
+    <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger the further you march, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury. The game waits while you choose. If a battle is lost, you can surrender from there too.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧟</div><h3>Watch out</h3><p>Brutes join from wave 3 and a siege tower full of zombies comes every 6th wave. Every 4th wave brings an <b>ironclad</b>: swords, bolts and boulders glance off its armour, but <b>magic</b> goes straight through, so keep some wizards. <b>Drag</b> to look around; tap <b>1×</b> to speed up.</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
@@ -328,17 +330,17 @@ const U = {
   zombie:   { hp: 30, dps: 6, v: .55, reach: .55, gold: 1 },
   brute:    { hp: 88, dps: 11, v: .4, reach: .6, gold: 3 },
   ironclad: { hp: 240, dps: 22, v: .32, reach: .75, gold: 12, armour: .7, big: true },   // armour turns most of a sword, bolt or boulder; magic hurts it half as much again
-  keep:     { hp: 50000, dps: 0, v: 0, reach: 0, gold: 0, engine: true, boss: true, camp: true },
-  camp:     { hp: 900, dps: 0, v: 0, reach: 0, gold: 30, engine: true, boss: true, camp: true },
+  keep:     { hp: 120000, dps: 0, v: 0, reach: 0, gold: 0, engine: true, boss: true, camp: true },
+  camp:     { hp: 2250, dps: 0, v: 0, reach: 0, gold: 30, engine: true, boss: true, camp: true },
   tower:    { hp: 900, dps: 0, v: .22, reach: 0, gold: 30, engine: true, boss: true },
 };
 const CASTLE_X = 0, CASTLE_HP = 600;
 const ROW = { knight: 0, drummer: -1.1, wizard: -1.9, ballista: -3.1, catapult: -4.3 };   // where each kind stands behind the front line
 function moveTo(u, x, z, v, dt) { const dx = x - u.x, dz = z - u.z; if (Math.abs(dx) > .04) { u.x += Math.sign(dx) * Math.min(Math.abs(dx), v * dt); u.t += dt * v * 2.2 * (dx > 0 ? 1 : .6); u.moving = true; } if (Math.abs(dz) > .03) u.z += Math.sign(dz) * Math.min(Math.abs(dz), v * .8 * dt); }
-function showStance() { const b = $('stance'); if (!b) return; b.textContent = stance === 'advance' ? '⚔️ Advance' : '🛡️ Hold'; b.setAttribute('aria-pressed', stance === 'hold'); b.setAttribute('aria-label', stance === 'advance' ? 'Advancing: tap to hold the line' : 'Holding the line: tap to advance'); }
+function showStance() { const b = $('stance'); if (!b) return; b.textContent = { advance: '⚔️ Advance', hold: '🛡️ Hold', retreat: '↩️ Fall back' }[stance]; b.setAttribute('aria-pressed', stance !== 'advance'); b.dataset.s = stance; b.setAttribute('aria-label', { advance: 'Advancing: tap to hold the line', hold: 'Holding the line: tap to fall back', retreat: 'Falling back: tap to advance' }[stance]); }
 // a wave: zombies, then brutes from wave 3, an ironclad every 4th wave (more later) and a siege tower every 6th
-function startWave() { queue = []; const n = 7 + wave * 4; for (let i = 0; i < n; i++) queue.push(wave >= 3 && Math.random() < Math.min(.4, .1 + wave * .03) ? 'brute' : 'zombie');
-  if (wave % 4 === 0) for (let i = 0; i < 1 + Math.floor(wave / 8); i++) queue.splice(Math.floor(n * (.4 + .2 * i)), 0, 'ironclad'); if (wave % 6 === 0) queue.splice(Math.floor(n * .3), 0, 'tower'); for (const u of army) if (!u.dead) u.inWave = true;   // only those here at the start can earn a rank
+function startWave() { queue = []; const lv = LV(), n = 7 + Math.round(lv * 4); for (let i = 0; i < n; i++) queue.push(lv >= 3 && Math.random() < Math.min(.4, .1 + lv * .03) ? 'brute' : 'zombie');
+  if (wave % 4 === 0 && lv >= 3) for (let i = 0; i < 1 + Math.floor(lv / 8); i++) queue.splice(Math.floor(n * (.4 + .2 * i)), 0, 'ironclad'); if (wave % 6 === 0 && lv >= 5) queue.splice(Math.floor(n * .3), 0, 'tower'); for (const u of army) if (!u.dead) u.inWave = true;   // only those here at the start can earn a rank
   spawnT = .5; SND.horn(); tip(`Wave ${wave}! Here they come`); hud(); }
 
 /* ---------- state ---------- */
@@ -365,6 +367,8 @@ const UPG = { atk: { name: 'Weapons', what: '+25% damage for every fighter', ico
 const upCost = k => Math.round(25 * Math.pow(1.6, up[k]));
 // how much tougher the zombies are each wave: a steady climb, not a compounding one, so upgrades and veterans can keep pace
 const WK = w => 1 + .35 * (w - 1) + .018 * (w - 1) * (w - 1);
+// how hard the road is where the line stands: every 11 m is worth what a wave used to be, so holding keeps it steady and falling back makes it easier
+const LV = () => 1 + Math.max(0, anchor - 3) / 11;
 const ATK = () => 1 + .25 * up.atk, HPM = () => 1 + .25 * up.hp, GOLDM = () => 1 + .5 * up.gold;
 const rally = () => Math.max(CASTLE_X + .9, anchor - 5.5);   // where new fighters join: a banner just behind the line
 function save() {
@@ -466,20 +470,20 @@ cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', 
 
 /* ---------- the battle ---------- */
 function update(dt) {
-  time += dt; gold += dt * (1 + Math.min(1, wave * .08)) * GOLDM(); for (const k in cool) cool[k] = Math.max(0, cool[k] - dt);
+  time += dt; gold += dt * (1 + Math.min(1, LV() * .08)) * GOLDM(); for (const k in cool) cool[k] = Math.max(0, cool[k] - dt);
   for (const p of puffs) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 6 * dt; } puffs = puffs.filter(p => p.life > 0);
   for (const t of texts) t.t += dt; texts = texts.filter(t => t.t < 1.4);
   // waves: a set number of zombies, a short break between, and only so many on the field at once
-  const k = WK(wave), edge = Math.max(anchor + viewW * .7, camX + viewW, 7) + 2;
-  if (!siege && !queue.length && !horde.some(u => !u.dead && !u.extra && !U[u.kind].camp) && breakT <= 0) { breakT = 10; const bonus = Math.round((10 + 3 * wave) * GOLDM()); gold += bonus; wave++; SND.win();
+  const lv = LV(), k = WK(lv), edge = Math.max(anchor + viewW * .7, camX + viewW, 7) + 2;
+  if (!siege && !queue.length && !horde.some(u => !u.dead && !u.extra && !U[u.kind].camp) && breakT <= 0) { breakT = 10; const bonus = Math.round((10 + 3 * LV()) * GOLDM()); gold += bonus; wave++; SND.win();
     let vets = 0; for (const u of army) if (!u.dead && u.inWave) { u.inWave = false; if ((u.rank || 0) < RANKS) { u.rank = (u.rank || 0) + 1; u.max *= 1.15; u.hp *= 1.15; u.pop = 1; vets++; } }
     tip(`Wave ${wave - 1} survived! +${bonus} gold.` + (vets ? ` ${vets} ${vets > 1 ? 'fighters earn' : 'fighter earns'} a ⭐` : ' Spend it on fighters or ⬆️ upgrades')); if (wave - 1 > S.best) S.best = wave - 1; save(); }
   if (breakT > 0 && !siege) { breakT -= dt; if (breakT <= 0) startWave(); }
   hornT = Math.max(0, hornT - dt); hornCd = Math.max(0, hornCd - dt);
   // the next camp is always waiting up the road
   if (!horde.some(u => U[u.kind].camp)) { const kp = camps >= KEEP_AT, c = mk(kp ? 'keep' : 'camp', -1, campX(camps), kp ? -1.2 : -.2); c.max = kp ? U.keep.hp : U.camp.hp * Math.pow(1.3, camps); c.hp = kp && keepHp ? keepHp : c.max; c.n = 0; c.spawn = 2; horde.push(c); }
-  const alive = horde.filter(u => !u.dead && !U[u.kind].camp).length, cap = Math.min(24, 8 + wave * 2);
-  spawnT -= dt; if (queue.length && spawnT <= 0 && alive < cap) { spawnT = Math.max(.45, 1.3 - wave * .06) * rand(.7, 1.3); const q = queue.shift();
+  const alive = horde.filter(u => !u.dead && !U[u.kind].camp).length, cap = Math.min(24, 8 + Math.round(lv * 2));
+  spawnT -= dt; if (queue.length && spawnT <= 0 && alive < cap) { spawnT = Math.max(.45, 1.3 - lv * .06) * rand(.7, 1.3); const q = queue.shift();
     const z = mk(q, -1, edge + rand(0, 1.2), q === 'tower' ? -.1 : rand(-1, 1)); z.hp = z.max = U[q].hp * k; if (q === 'tower') z.spawn = 3; horde.push(z); if (U[q].engine || U[q].armour) { SND.alarm(); tip(q === 'ironclad' ? 'An ironclad! Only magic gets through its armour' : 'A siege tower! Zombies are pouring out of it'); } }
   const ours = army.filter(u => !u.dead), theirs = horde.filter(u => !u.dead), mob = theirs.filter(u => !U[u.kind].camp);
   // the formation: knights in front, drummers behind them, then wizards, with the siege engines at the back; up to five abreast, extra ranks behind.
@@ -494,13 +498,16 @@ function update(dt) {
   const caught = ours.length && ours.every(u => u.x >= anchor + u.slotX - 1.2);
   if (stance === 'advance' && ours.length && caught && nearest - anchor > 1.8) anchor += .5 * (hornT > 0 ? 1.6 : 1) * dt;
   if (stance === 'advance' && nearest < anchor - 1.4) anchor = Math.max(CASTLE_X + 2.5, anchor - .35 * dt);
+  if (stance === 'retreat') anchor = Math.max(CASTLE_X + 2.5, anchor - .55 * dt);
+  // storming the castle: the line presses on through the garrison until the siege engines can reach the walls
+  if (siege && stance === 'advance' && caught) { const kp = theirs.find(o => o.kind === 'keep'); if (kp && anchor < kp.x - 3.5) anchor += .35 * dt; }
   // knights, militia and archers bind their wounds: slowly when out of the fight, quickly between waves
   const drums = ours.filter(u => U[u.kind].drum); let drumming = false;
   for (const u of ours) { const Uk = U[u.kind]; u.drummed = !Uk.range && !Uk.drum && !Uk.engine && drums.some(d => Math.abs(d.x - u.x) < U.drummer.drum); if (u.drummed && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * .03 * dt); }
-  const rest = breakT > 0 && !mob.length;
+  const rest = (breakT > 0 || siege) && !mob.length;
   for (const u of ours) if (!U[u.kind].engine && u.hp < u.max && (rest || !u.fight)) u.hp = Math.min(u.max, u.hp + u.max * (rest ? .12 : .02) * dt);
   if (anchor > front) front = anchor;
-  if (front - 1.4 >= marker) { const b = Math.round((6 + wave) * GOLDM()); gold += b; texts.push({ x: marker + 1.4, s: `${marker} m! +${b}`, t: 0 }); SND.win(); marker += 10; }
+  if (front - 1.4 >= marker) { const b = Math.round((6 + LV()) * GOLDM()); gold += b; texts.push({ x: marker + 1.4, s: `${marker} m! +${b}`, t: 0 }); SND.win(); marker += 10; }
   for (const u of ours.concat(theirs)) {
     const Uk = U[u.kind]; u.lunge = Math.max(0, u.lunge - dt * 3); u.kick = Math.max(0, u.kick - dt * 3); u.fight = false; u.moving = false;
     if (u.pop) u.pop = Math.max(0, u.pop - dt);
@@ -509,6 +516,8 @@ function update(dt) {
     const foes = u.side > 0 ? theirs : ours; let tgt = null, td = 99;
     const melee = u.side > 0 && !Uk.range;   // our swords also turn on zombies that slip past them, rather than letting them through
     for (const o of foes) { const dx = (o.x - u.x) * u.side, d = melee ? Math.abs(dx) + (dx < 0 ? .3 : 0) : dx; if (dx > (melee ? -2.2 : -.4) && d < td) { td = d; tgt = o; } }
+    // in the final siege the catapults and ballistas aim at the walls whenever they can reach them; the knights and wizards deal with the garrison
+    if (u.side > 0 && Uk.engine && siege) { const kp = theirs.find(o => o.kind === 'keep'); if (kp) { const d = kp.x - 1 - u.x; if (d <= Uk.range && (!Uk.min || d >= Uk.min)) { tgt = kp; td = d; } } }
     if (u.side > 0) {
       if (Uk.drum) { if (nearest - anchor < 5) { u.fight = true; u.t += dt; drumming = true; } moveTo(u, anchor + u.slotX, u.slotZ, Uk.v * FURY(), dt); }
       else if (Uk.range) {   // archers and engines: shoot whatever is in range, and keep creeping to their place while they reload
@@ -556,11 +565,11 @@ function hurt(o, dmg, magic) { if (o.dead) return; if (U[o.kind].camp && !magic)
 function kill(o) { if (o.dead) return; o.dead = .001;
   if (o.kind === 'keep') { kills++; burst(o.x + 1.2, 1.2, 40, '#6a4a7a'); SND.crash(); return win(); }
   if (o.kind === 'camp') { camps++; kills++; const b = Math.round((25 + 15 * camps + 3 * wave) * GOLDM()); gold += b; texts.push({ x: o.x, s: `Camp destroyed! +${b}`, t: 0 }); burst(o.x, .6, 30, '#6a4a7a'); SND.campDown(); tip(camps >= KEEP_AT ? 'The last camp is down! Their castle is 50 m on, and taking it ends the waves' : 'A zombie camp is down! The next is 50 m on'); return; }
-  if (o.side < 0) { kills++; const b = Math.round(U[o.kind].gold * (1 + .12 * (wave - 1)) * GOLDM()); gold += b; texts.push({ x: o.x, s: '+' + b, t: 0 }); }
+  if (o.side < 0) { kills++; const b = Math.round(U[o.kind].gold * (1 + .12 * (LV() - 1)) * GOLDM()); gold += b; texts.push({ x: o.x, s: '+' + b, t: 0 }); }
   if (U[o.kind].engine) { burst(o.x, .5, 22, '#8a6a46'); SND.crash(); } else SND.fall(); }
 function gameOver(gaveUp) { over = true; SND.lose(); $('ovUp').classList.remove('show'); const dist = Math.floor(front - 1.4), best = wave > (S.bestWave || 0); if (best) S.bestWave = wave; S.run = null; save();
   $('oStats').innerHTML = `<div>Wave<b>${wave}</b></div><div>Marched<b>${dist} of ${GOAL} m</b></div><div>Best<b>wave ${S.bestWave}</b></div>`; $('overT').textContent = best ? 'A new best!' : gaveUp ? 'You surrendered' : 'The castle fell!'; $('ovOver').classList.add('show'); }
-function startSiege() { siege = true; queue = []; breakT = 0; SND.alarm(); SND.horn(); tip('The final siege! No more waves: their garrison is pouring out. Pull down the walls!'); hud(); }
+function startSiege() { siege = true; queue = []; breakT = 0; SND.alarm(); SND.horn(); tip('The final siege! No more waves, but their garrison pours out. If your army wavers, fall back to regroup: the walls never mend'); hud(); }
 function win() { over = true; $('ovUp').classList.remove('show'); const best = !S.fewest || wave < S.fewest; if (best) S.fewest = wave; if (wave > (S.bestWave || 0)) S.bestWave = wave; S.run = null; save(); SND.fanfare();
   $('oStats').innerHTML = `<div>Taken in<b>${wave} waves</b></div><div>Fewest<b>${S.fewest}</b></div><div>Zombies<b>${kills}</b></div>`; $('overT').textContent = best ? 'Victory! A new record' : 'Victory! Their castle is yours'; $('ovOver').classList.add('show'); }
 $('again').onclick = () => { $('ovOver').classList.remove('show'); reset(); };
@@ -584,11 +593,11 @@ function showHorn() { const b = $('horn'); if (!b) return; const c = Math.ceil(h
 $('horn').onclick = () => { audio(); if (over || hornCd > 0) return; if (!army.some(u => !u.dead)) { tip('There is no one to hear the horn'); SND.no(); return; }
   hornT = HORN_T; hornCd = HORN_CD; for (const u of army) if (!u.dead && !U[u.kind].engine) u.hp = Math.min(u.max, u.hp + u.max * .2);
   SND.charge(); tip('Charge! Your army fights harder for a few seconds'); showHorn(); };
-$('stance').onclick = () => { audio(); stance = stance === 'advance' ? 'hold' : 'advance'; showStance(); SND.place(); tip(stance === 'advance' ? 'Advance! The line moves on when the way is clear' : 'Hold the line! Your army stays where it is'); save(); };
+$('stance').onclick = () => { audio(); stance = { advance: 'hold', hold: 'retreat', retreat: 'advance' }[stance] || 'advance'; showStance(); SND.place(); tip({ advance: 'Advance! The line moves on when the way is clear', hold: 'Hold the line! Your army stays where it is', retreat: 'Fall back! The line walks home, where the zombies are weaker' }[stance]); save(); };
 function burst(x, y, n, col) { for (let i = 0; i < n; i++) { const a = Math.random() * 3.14, s = .5 + Math.random() * 1.6; puffs.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 1.5 + .5, life: .6 + Math.random() * .4, col }); } }
 let tipT = 0; function tip(s) { const n = $('tip'); n.textContent = s; n.classList.add('show'); clearTimeout(tipT); tipT = setTimeout(() => n.classList.remove('show'), 3200); }
 function hud() {
-  showHorn(); $('wave').textContent = siege ? wave + ' 🏰' : wave; { const kp = siege && horde.find(u => u.kind === 'keep' && !u.dead); $('dist').textContent = kp ? '🏰 ' + Math.ceil(kp.hp).toLocaleString() + ' left' : Math.max(0, Math.floor(front - 1.4)) + ' of ' + GOAL + ' m'; } $('castleHp').textContent = Math.max(0, Math.ceil(castle)); $('gold').textContent = Math.floor(gold);
+  showHorn(); $('wave').textContent = siege ? wave + ' 🏰' : wave; { const kp = siege && horde.find(u => u.kind === 'keep' && !u.dead); $('dist').textContent = kp ? '🏰 ' + Math.ceil(kp.hp).toLocaleString() + ' left' : Math.max(0, Math.floor(anchor - 1.4)) + ' of ' + GOAL + ' m'; } $('castleHp').textContent = Math.max(0, Math.ceil(castle)); $('gold').textContent = Math.floor(gold);
   document.querySelectorAll('.fc').forEach(b => { const k = b.dataset.k, c = cool[k] || 0; b.classList.toggle('poor', gold < U[k].cost); b.querySelector('.cool').style.height = (c > 0 ? c / U[k].cd * 100 : 0) + '%'; });
 }
 
