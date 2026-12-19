@@ -470,7 +470,7 @@ function buildCards() {
 function send(k) {
   audio(); if (over || helpOpen()) return; const u = U[k];
   if ((cool[k] || 0) > 0) return; if (army.filter(x => !x.dead).length >= ARMY_MAX) { tip('Your army is as big as it can get'); SND.no(); return; } if (gold < u.cost) { tip(`A ${u.name.toLowerCase()} costs ${u.cost} gold`); SND.no(); return; }
-  gold -= u.cost; cool[k] = u.cd; const f = mk(k, 1, rally(), rand(-1, 1)); f.hp = f.max = U[k].hp * HPM(); army.push(f); SND.place(); hud();
+  gold -= u.cost; cool[k] = u.cd; const f = mk(k, 1, stance === 'retreat' ? Math.max(CASTLE_X + .9, Math.min(rally() + 4, anchor + ROW[k] - 1)) : rally(), rand(-1, 1)); f.hp = f.max = U[k].hp * HPM(); army.push(f); SND.place(); hud();
 }
 
 /* ---------- layout and input ---------- */
@@ -506,6 +506,9 @@ function update(dt) {
     const z = mk(q, -1, edge + rand(0, 1.2), q === 'tower' ? -.1 : rand(-1, 1)); z.hp = z.max = U[q].hp * k; if (q === 'tower') z.spawn = 3; horde.push(z); if (q === 'robot' && !robotSeen) { robotSeen = true; SND.alarm(); tip('Robots! Arrows, bolts and boulders bounce off them: knights and wizards will do'); }
     if (U[q].engine || U[q].armour) { SND.alarm(); tip(q === 'ironclad' ? 'An ironclad! Only magic gets through its armour' : 'A siege tower! Zombies are pouring out of it'); } }
   const ours = army.filter(u => !u.dead), theirs = horde.filter(u => !u.dead), mob = theirs.filter(u => !U[u.kind].camp);
+  // falling back: the back line keeps behind the rearmost knight, so nobody walks up past the knights covering the retreat
+  const knights = ours.filter(u => u.kind === 'knight'), rear = stance === 'retreat' && knights.length ? Math.min(...knights.map(u => u.x)) : null;
+  const backX = u => rear === null ? anchor + u.slotX : Math.min(anchor + u.slotX, rear + u.slotX);
   // the formation: knights in front, drummers behind them, then wizards, with the siege engines at the back; up to five abreast, extra ranks behind.
   // Whoever is frontmost stands on the line itself, so with no knights the drummers or wizards hold it rather than leaving a gap that looks like a breach
   const rows = {}; for (const u of ours) (rows[u.kind] = rows[u.kind] || []).push(u);
@@ -518,7 +521,8 @@ function update(dt) {
   const caught = ours.length && ours.every(u => u.x >= anchor + u.slotX - 1.2);
   if (stance === 'advance' && ours.length && caught && nearest - anchor > 1.8) anchor += .5 * (hornT > 0 ? 1.6 : 1) * dt;
   if (stance === 'advance' && nearest < anchor - 1.4) anchor = Math.max(CASTLE_X + 2.5, anchor - .35 * dt);
-  if (stance === 'retreat') anchor = Math.max(CASTLE_X + 2.5, anchor - .55 * dt);
+  // falling back together: the line waits for anyone lagging, so slow engines aren't left among the knights
+  if (stance === 'retreat' && !ours.some(u => u.kind !== 'knight' && u.x > backX(u) + .6)) anchor = Math.max(CASTLE_X + 2.5, anchor - .55 * dt);
   // storming the castle: the line presses on through the garrison until the siege engines can reach the walls
   if (siege && stance === 'advance' && caught) { const kp = theirs.find(o => o.kind === 'keep'); if (kp && anchor < kp.x - 3.5) anchor += .35 * dt; }
   // knights, militia and archers bind their wounds: slowly when out of the fight, quickly between waves
@@ -539,10 +543,10 @@ function update(dt) {
     // in the final siege the catapults and ballistas aim at the walls whenever they can reach them; the knights and wizards deal with the garrison
     if (u.side > 0 && Uk.engine && siege) { const kp = theirs.find(o => o.kind === 'keep'); if (kp) { const d = kp.x - 1 - u.x; if (d <= Uk.range && (!Uk.min || d >= Uk.min)) { tgt = kp; td = d; } } }
     if (u.side > 0) {
-      if (Uk.drum) { if (nearest - anchor < 5) { u.fight = true; u.t += dt; drumming = true; } moveTo(u, anchor + u.slotX, u.slotZ, Uk.v * FURY(), dt); }
+      if (Uk.drum) { if (nearest - anchor < 5) { u.fight = true; u.t += dt; drumming = true; } moveTo(u, backX(u), u.slotZ, Uk.v * FURY(), dt); }
       else if (Uk.range) {   // archers and engines: shoot whatever is in range, and keep creeping to their place while they reload
         if (tgt && td <= Uk.range && (!Uk.min || td >= Uk.min)) { u.fight = true; u.cd -= dt; if (u.cd <= 0) { u.cd = 1 / Uk.rate; fire(u, tgt); } }
-        moveTo(u, anchor + u.slotX, u.slotZ, Uk.v * FURY(), dt);
+        moveTo(u, backX(u), u.slotZ, Uk.v * FURY(), dt);
       } else {   // knights and militia: hit anything in reach, charge zombies that come near the line, otherwise hold their place
         if (tgt && td <= Uk.reach + (U[tgt.kind].engine ? .5 : 0) && (U[tgt.kind].camp || Math.abs(tgt.z - u.z) < .7)) { u.fight = true; tgt.hp -= Uk.dps * ATK() * VET(u.rank) * FURY() * (u.drummed ? 1.3 : 1) * (1 - (U[tgt.kind].armour || 0)) * dt; tgt.kick = .3; u.t += dt * .5; if ((u.cd -= dt) <= 0) { u.cd = .55; u.lunge = 1; if (U[tgt.kind].armour) SND.clank(); else if (Math.random() < .5) SND.clang(); } if (tgt.hp <= 0) kill(tgt); }
         else if (tgt && tgt.x < anchor + (hornT > 0 ? 3.5 : 1.6)) moveTo(u, tgt.x + (tgt.x < u.x ? 1 : -1) * Uk.reach * .8, U[tgt.kind].camp ? u.slotZ : tgt.z, Uk.v * 1.15 * FURY(), dt);
