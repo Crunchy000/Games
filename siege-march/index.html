@@ -226,7 +226,7 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>⛺</div><h3>Zombie camps</h3><p>Every 50 m up the road there is a <b>zombie camp</b>. It sends out extra zombies while your army is near, so march up and pull it down for a big reward. After the ninth camp comes their castle. Reach it and the waves stop for the final siege: its garrison pours out while you pull down the walls. It may take more than one assault, but the walls never mend, so fall back out of reach to regroup and go again. </p></section>
     <section class="pk-step"><div class=pk-step-art>⭐</div><h3>Veterans and the horn</h3><p>A fighter who sees a whole wave through earns a <b>⭐</b>, up to three, and each makes them tougher and stronger, so keep them alive. Tap <b>📯 Horn</b> to sound the charge: for a few seconds everyone fights harder and the wounded take heart. Then it needs a rest.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧭</div><h3>The further, the fiercer</h3><p>The zombies get tougher the further up the road your line stands, not as time passes. If a fight is going badly, <b>hold</b> or <b>fall back</b>: the waves there are easier, your fighters earn their ⭐ and you save up for upgrades. Then march on. But taking their castle in fewer waves is the record to beat.</p></section>
-    <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger the further you march, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury. The game waits while you choose. If a battle is lost, you can surrender from there too.</p></section>
+    <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrades</h3><p>The zombies get stronger the further you march, so you must too. Tap <b>⬆️ Upgrades</b> to buy better weapons and armour for all your fighters, or a bigger treasury (up to five times). The game waits while you choose. If a battle is lost, you can surrender from there too.</p></section>
     <section class="pk-step"><div class=pk-step-art>🧟</div><h3>Watch out</h3><p>Brutes join from wave 3 and a siege tower full of zombies comes every 6th wave. Every 4th wave brings an <b>ironclad</b>: swords, bolts and boulders glance off its armour, but <b>magic</b> goes straight through, so keep some wizards. <b>Drag</b> to look around; tap <b>1×</b> to speed up.</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
@@ -368,20 +368,21 @@ const RANKS = 3, VET = r => Math.pow(1.15, r || 0);
 let drumT = 0;
 const HORN_T = 6, HORN_CD = 40; let hornT = 0, hornCd = 0;
 const FURY = () => hornT > 0 ? 1.5 : 1;
-const UPG = { atk: { name: 'Weapons', what: '+25% damage for every fighter', icon: '⚔️' }, hp: { name: 'Armour', what: '+25% health for every fighter', icon: '🛡️' }, gold: { name: 'Treasury', what: '+50% gold from everything', icon: '🪙' } };
+const UPG = { atk: { name: 'Weapons', what: '+25% damage for every fighter', icon: '⚔️' }, hp: { name: 'Armour', what: '+25% health for every fighter', icon: '🛡️' }, gold: { name: 'Treasury', what: '+40% gold from everything, up to 5 times', icon: '🪙' } };
+const UPMAX = { gold: 5 };
 const upCost = k => Math.round(25 * Math.pow(1.6, up[k]));
 // how much tougher the zombies are each wave: a steady climb, not a compounding one, so upgrades and veterans can keep pace
-const WK = w => 1 + .35 * (w - 1) + .018 * (w - 1) * (w - 1);
+const WK = w => 1 + .4 * (w - 1) + .02 * (w - 1) * (w - 1);
 // how hard the road is where the line stands: every 11 m is worth what a wave used to be, so holding keeps it steady and falling back makes it easier
 const LV = () => 1 + Math.max(0, anchor - 3) / 11;
-const ATK = () => 1 + .25 * up.atk, HPM = () => 1 + .25 * up.hp, GOLDM = () => 1 + .5 * up.gold;
+const ATK = () => 1 + .25 * up.atk, HPM = () => 1 + .25 * up.hp, GOLDM = () => 1 + .4 * Math.min(UPMAX.gold, up.gold);
 const rally = () => Math.max(CASTLE_X + .9, anchor - 5.5);   // where new fighters join: a banner just behind the line
 function save() {
   if (!over && army) S.run = { time, gold: Math.floor(gold), castle, front, kills, anchor, stance, wave, up, marker, camps, siege, keepHp: (horde.find(u => u.kind === 'keep' && !u.dead) || {}).hp || null, hornCd: Math.ceil(hornCd), breakT: queue.length || horde.some(u => !u.dead && !u.extra && !U[u.kind].camp) ? 3 : breakT, army: army.filter(u => !u.dead).map(u => [u.kind, +u.x.toFixed(2), +u.z.toFixed(2), Math.ceil(u.hp), u.rank || 0]), horde: horde.filter(u => !u.dead && !U[u.kind].camp).map(u => [u.kind, +u.x.toFixed(2), +u.z.toFixed(2), Math.ceil(u.hp), Math.ceil(u.max)]) };
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
 }
 const mk = (kind, side, x, z, hp, max) => ({ id: nextId++, kind, side, x, z, hp: hp || U[kind].hp, max: max || hp || U[kind].hp, cd: Math.random() * .5, t: Math.random(), lunge: 0, dead: 0, fight: false, kick: 0 });
-function reset() { army = []; horde = []; shots = []; puffs = []; texts = []; gold = 15; castle = CASTLE_HP; time = 0; front = 2; kills = 0; cool = {}; spawnT = 0; over = false; anchor = 3; wave = 1; queue = []; breakT = 6; up = { atk: 0, hp: 0, gold: 0 }; marker = 10; camps = 0; siege = false; keepHp = null; hornT = 0; hornCd = 0; camX = -1; hud(); showStance(); tip('Send out fighters from the bottom'); save(); }
+function reset() { army = []; horde = []; shots = []; puffs = []; texts = []; gold = 20; castle = CASTLE_HP; time = 0; front = 2; kills = 0; cool = {}; spawnT = 0; over = false; anchor = 3; wave = 1; queue = []; breakT = 6; up = { atk: 0, hp: 0, gold: 0 }; marker = 10; camps = 0; siege = false; keepHp = null; hornT = 0; hornCd = 0; camX = -1; hud(); showStance(); tip('Send out fighters from the bottom'); save(); }
 function restore(r) { reset(); Object.assign(window, {}); gold = r.gold; castle = r.castle; time = r.time; front = r.front; kills = r.kills; anchor = r.anchor || Math.max(3, front - 2); stance = r.stance || 'advance'; wave = r.wave || 1; breakT = r.breakT || 3; up = r.up || up; camps = r.camps || 0; siege = !!r.siege; keepHp = r.keepHp || null; hornCd = r.hornCd || 0; marker = r.marker || Math.max(10, Math.floor((front - 1.4) / 10) * 10 + 10); showStance();
   army = r.army.map(([k0, x, z, hp, rank]) => { const k = { militia: 'knight', archer: 'wizard' }[k0] || k0, u = mk(k, 1, x, z, hp, U[k].hp * HPM() * VET(rank)); u.rank = rank || 0; return u; }); horde = []; camX = Math.max(-1, front - 5); hud(); tip('Welcome back! The siege goes on.'); }   // a wave in progress starts again after a short break
 
@@ -475,12 +476,12 @@ cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', 
 
 /* ---------- the battle ---------- */
 function update(dt) {
-  time += dt; gold += dt * (1 + Math.min(1, LV() * .08)) * GOLDM(); for (const k in cool) cool[k] = Math.max(0, cool[k] - dt);
+  time += dt; gold += dt * (1.5 + Math.min(1, LV() * .05)) * GOLDM(); for (const k in cool) cool[k] = Math.max(0, cool[k] - dt);
   for (const p of puffs) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 6 * dt; } puffs = puffs.filter(p => p.life > 0);
   for (const t of texts) t.t += dt; texts = texts.filter(t => t.t < 1.4);
   // waves: a set number of zombies, a short break between, and only so many on the field at once
   const lv = LV(), k = WK(lv), edge = Math.max(anchor + viewW * .7, camX + viewW, 7) + 2;
-  if (!siege && !queue.length && !horde.some(u => !u.dead && !u.extra && !U[u.kind].camp) && breakT <= 0) { breakT = 10; const bonus = Math.round((10 + 3 * LV()) * GOLDM()); gold += bonus; wave++; SND.win();
+  if (!siege && !queue.length && !horde.some(u => !u.dead && !u.extra && !U[u.kind].camp) && breakT <= 0) { breakT = 10; const bonus = Math.round((20 + 1.5 * LV()) * GOLDM()); gold += bonus; wave++; SND.win();
     let vets = 0; for (const u of army) if (!u.dead && u.inWave) { u.inWave = false; if ((u.rank || 0) < RANKS) { u.rank = (u.rank || 0) + 1; u.max *= 1.15; u.hp *= 1.15; u.pop = 1; vets++; } }
     tip(`Wave ${wave - 1} survived! +${bonus} gold.` + (vets ? ` ${vets} ${vets > 1 ? 'fighters earn' : 'fighter earns'} a ⭐` : ' Spend it on fighters or ⬆️ upgrades')); if (wave - 1 > S.best) S.best = wave - 1; save(); }
   if (breakT > 0 && !siege) { breakT -= dt; if (breakT <= 0) startWave(); }
@@ -512,7 +513,7 @@ function update(dt) {
   const rest = (breakT > 0 || siege) && !mob.length;
   for (const u of ours) if (!U[u.kind].engine && u.hp < u.max && (rest || !u.fight)) u.hp = Math.min(u.max, u.hp + u.max * (rest ? .12 : .02) * dt);
   if (anchor > front) front = anchor;
-  if (front - 1.4 >= marker) { const b = Math.round((6 + LV()) * GOLDM()); gold += b; texts.push({ x: marker + 1.4, s: `${marker} m! +${b}`, t: 0 }); SND.win(); marker += 10; }
+  if (front - 1.4 >= marker) { const b = Math.round((10 + LV() / 2) * GOLDM()); gold += b; texts.push({ x: marker + 1.4, s: `${marker} m! +${b}`, t: 0 }); SND.win(); marker += 10; }
   for (const u of ours.concat(theirs)) {
     const Uk = U[u.kind]; u.lunge = Math.max(0, u.lunge - dt * 3); u.kick = Math.max(0, u.kick - dt * 3); u.fight = false; u.moving = false;
     if (u.pop) u.pop = Math.max(0, u.pop - dt);
@@ -570,7 +571,7 @@ function hurt(o, dmg, magic) { if (o.dead) return; if (U[o.kind].camp && !magic)
 function kill(o) { if (o.dead) return; o.dead = .001;
   if (o.kind === 'keep') { kills++; burst(o.x + 1.2, 1.2, 40, '#6a4a7a'); SND.crash(); return win(); }
   if (o.kind === 'camp') { camps++; kills++; const b = Math.round((25 + 15 * camps + 3 * wave) * GOLDM()); gold += b; texts.push({ x: o.x, s: `Camp destroyed! +${b}`, t: 0 }); burst(o.x, .6, 30, '#6a4a7a'); SND.campDown(); tip(camps >= KEEP_AT ? 'The last camp is down! Their castle is 50 m on, and taking it ends the waves' : 'A zombie camp is down! The next is 50 m on'); return; }
-  if (o.side < 0) { kills++; const b = Math.round(U[o.kind].gold * (1 + .12 * (LV() - 1)) * GOLDM()); gold += b; texts.push({ x: o.x, s: '+' + b, t: 0 }); }
+  if (o.side < 0) { kills++; const b = Math.round(U[o.kind].gold * (1 + .06 * (LV() - 1)) * GOLDM()); gold += b; texts.push({ x: o.x, s: '+' + b, t: 0 }); }
   if (U[o.kind].engine) { burst(o.x, .5, 22, '#8a6a46'); SND.crash(); } else SND.fall(); }
 function gameOver(gaveUp) { over = true; SND.lose(); $('ovUp').classList.remove('show'); const dist = Math.floor(front - 1.4), best = wave > (S.bestWave || 0); if (best) S.bestWave = wave; S.run = null; save();
   $('oStats').innerHTML = `<div>Wave<b>${wave}</b></div><div>Marched<b>${dist} of ${GOAL} m</b></div><div>Best<b>wave ${S.bestWave}</b></div>`; $('overT').textContent = best ? 'A new best!' : gaveUp ? 'You surrendered' : 'The castle fell!'; $('ovOver').classList.add('show'); }
@@ -578,11 +579,11 @@ function startSiege() { siege = true; queue = []; breakT = 0; SND.alarm(); SND.h
 function win() { over = true; $('ovUp').classList.remove('show'); const best = !S.fewest || wave < S.fewest; if (best) S.fewest = wave; if (wave > (S.bestWave || 0)) S.bestWave = wave; S.run = null; save(); SND.fanfare();
   $('oStats').innerHTML = `<div>Taken in<b>${wave} waves</b></div><div>Fewest<b>${S.fewest}</b></div><div>Zombies<b>${kills}</b></div>`; $('overT').textContent = best ? 'Victory! A new record' : 'Victory! Their castle is yours'; $('ovOver').classList.add('show'); }
 $('again').onclick = () => { $('ovOver').classList.remove('show'); reset(); };
-function buyUp(k) { const c = upCost(k); if (gold < c) return false; gold -= c; up[k]++;
+function buyUp(k) { const c = upCost(k); if (gold < c || up[k] >= (UPMAX[k] || 1e9)) return false; gold -= c; up[k]++;
   if (k === 'hp') for (const u of army) if (!u.dead) { const r = HPM() / (1 + .25 * (up.hp - 1)); u.hp *= r; u.max *= r; }
   hud(); save(); return true; }
 function renderUp() {
-  $('upList').innerHTML = Object.entries(UPG).map(([k, u]) => `<div class="uprow"><span class="ui">${u.icon}</span><div><b>${u.name} ${up[k] ? '· level ' + up[k] : ''}</b><small>${u.what}</small></div><button class="pk-btn" data-up="${k}" ${gold < upCost(k) ? 'disabled' : ''}>🪙 ${upCost(k)}</button></div>`).join('');
+  $('upList').innerHTML = Object.entries(UPG).map(([k, u]) => `<div class="uprow"><span class="ui">${u.icon}</span><div><b>${u.name} ${up[k] ? '· level ' + up[k] : ''}</b><small>${u.what}</small></div>${up[k] >= (UPMAX[k] || 1e9) ? '<button class="pk-btn" disabled>Full</button>' : `<button class="pk-btn" data-up="${k}" ${gold < upCost(k) ? 'disabled' : ''}>🪙 ${upCost(k)}</button>`}</div>`).join('');
   $('upGold').textContent = Math.floor(gold);
   $('upList').querySelectorAll('[data-up]').forEach(b => b.onclick = () => { if (buyUp(b.dataset.up)) { SND.win(); renderUp(); } });
 }
