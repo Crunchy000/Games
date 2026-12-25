@@ -394,6 +394,8 @@ function stat(t) {
   const T = TOWER[t.type], i = t.L - 1, o = { kind: T.kind, air: T.air, speed: T.speed, weapon: T.weapon, ws: 1, body: T.body[i] };
   for (const k of ['range', 'rate', 'dmg', 'splash', 'hp', 'dps', 'arm', 'unit']) if (T[k] !== undefined) o[k] = T[k][i];
   if (t.spec >= 0) Object.assign(o, T.spec[t.spec]);
+  // a little more reach and punch than the table says, to suit the big map
+  if (o.range) o.range *= 1.15; if (o.dmg) o.dmg *= 1.2; if (o.dps) o.dps *= 1.2;
   return o;
 }
 // the horde. arm: how much of a sword, arrow or shell its armour turns; mres: the same for magic
@@ -736,25 +738,26 @@ function pips(t, x, z) {
   for (let i = 0; i < t.L; i++) { const px = sx + (i - (t.L - 1) / 2) * 20; ctx.beginPath(); ctx.moveTo(px, sy - 9); ctx.lineTo(px + 8, sy); ctx.lineTo(px, sy + 9); ctx.lineTo(px - 8, sy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
 }
 function bar(x, z, h, w, frac) { const y = Y(z, h); ctx.fillStyle = 'rgba(30,20,40,.6)'; ctx.fillRect(X(x) - w / 2 - 3, y - 3, w + 6, 14); ctx.fillStyle = frac > .4 ? '#6ad04a' : '#f0a030'; ctx.fillRect(X(x) - w / 2, y, w * clamp(frac, 0, 1), 8); }
+const CH = 1.25;   // people and monsters are drawn a little larger than life, so they can be seen on the big map
 function drawFoe(e) {
   const F = FOE[e.type], p = epos(e);
   if (F.fly) { const y = e.dead ? Math.max(0, .9 - e.dead * 1.6) : .9 + Math.sin(e.t * 3) * .05, a = e.dead ? 1 - e.dead / 1.2 : 1;
-    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(X(p.x), Y(p.z), 30, 30 * SN * .7, 0, 0, 6.3); ctx.fill(); spr('ufo', p.x, y, p.z, a);
-    if (!e.dead) bar(p.x, p.z, F.bar, 50, e.hp / e.max); return; }
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(X(p.x), Y(p.z), 30 * CH, 30 * CH * SN * .7, 0, 0, 6.3); ctx.fill(); spr('ufo', p.x, y, p.z, a, CH);
+    if (!e.dead) bar(p.x, p.z, F.bar + .12, 50, e.hp / e.max); return; }
   let d = e.dead ? dirOf(e.dx, e.dz) : e.fight ? e.face : dirOf(p.dx, p.dz), flip = false; const a = e.dead ? 1 - Math.max(0, e.dead - .5) * 1.4 : 1;
   const name = () => F.spr + (e.dead ? `-d${d}${Math.min(2, Math.floor(e.dead / .12))}` : `-w${d}${Math.floor(e.t * 4) % 4}`);
   if (!A[name()]) { if (d === 3) { d = 1; flip = true; } else d = 0; }   // the newer ones are drawn south and east only: west is east in a mirror
   if (!e.dead && e.slow > 0) { ctx.fillStyle = 'rgba(127,216,255,.45)'; ctx.beginPath(); ctx.ellipse(X(p.x), Y(p.z), 28, 28 * SN, 0, 0, 6.3); ctx.fill(); }
-  spr(name(), p.x, 0, p.z, a, F.sc, flip);
-  if (!e.dead) { bar(p.x, p.z, F.bar, F.boss ? 84 : F.lives ? 62 : 46, e.hp / e.max); if (e.stun > 0) { ctx.fillStyle = '#ffe27a'; for (let k = 0; k < 3; k++) { const an = time * 5 + k * 2.1; disc(X(p.x) + Math.cos(an) * 18, Y(p.z, F.bar - .08) + Math.sin(an) * 6, 4); ctx.fill(); } } }
+  spr(name(), p.x, 0, p.z, a, F.sc * CH, flip);
+  if (!e.dead) { bar(p.x, p.z, F.bar * CH, F.boss ? 84 : F.lives ? 62 : 46, e.hp / e.max); if (e.stun > 0) { ctx.fillStyle = '#ffe27a'; for (let k = 0; k < 3; k++) { const an = time * 5 + k * 2.1; disc(X(p.x) + Math.cos(an) * 18, Y(p.z, F.bar * CH - .08) + Math.sin(an) * 6, 4); ctx.fill(); } } }
 }
 function drawUnit(u) {
-  if (u.dead) { const a = 1 - Math.max(0, u.dead - .5) * 2; if (a > 0) spr(`${u.kind}-d1${Math.min(2, Math.floor(u.dead / .12))}`, u.x, 0, u.z, a); return; }
+  if (u.dead) { const a = 1 - Math.max(0, u.dead - .5) * 2; if (a > 0) spr(`${u.kind}-d1${Math.min(2, Math.floor(u.dead / .12))}`, u.x, 0, u.z, a, CH); return; }
   const flip = u.dir === 3, d = flip ? 1 : u.dir, n = u.fight ? `${u.kind}-a${d}${Math.floor(u.t * 3) % 3}` : `${u.kind}-w${d}${u.moving ? Math.floor(u.t * 2) % 4 : 0}`;
-  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(X(u.x), Y(u.z), u.hero ? 26 : 20, (u.hero ? 26 : 20) * SN * .8, 0, 0, 6.3); ctx.fill();
-  if (u.hero) ring(u.x, u.z, .26, `rgba(255,214,90,${aim && aim.mode === 'hero' ? .6 + .4 * Math.sin(time * 8) : .85})`, 4);
-  spr(n, u.x, 0, u.z, u.ttl !== undefined && u.ttl < 2 ? .5 + .5 * Math.sin(time * 14) : 1, 1, flip);
-  if (u.hp < u.max - .5) bar(u.x, u.z, u.hero ? 1.05 : .8, u.hero ? 54 : 36, u.hp / u.max);
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(X(u.x), Y(u.z), (u.hero ? 26 : 20) * CH, (u.hero ? 26 : 20) * CH * SN * .8, 0, 0, 6.3); ctx.fill();
+  if (u.hero) ring(u.x, u.z, .26 * CH, `rgba(255,214,90,${aim && aim.mode === 'hero' ? .6 + .4 * Math.sin(time * 8) : .85})`, 4);
+  spr(n, u.x, 0, u.z, u.ttl !== undefined && u.ttl < 2 ? .5 + .5 * Math.sin(time * 14) : 1, CH, flip);
+  if (u.hp < u.max - .5) bar(u.x, u.z, (u.hero ? 1.05 : .8) * CH, u.hero ? 54 : 36, u.hp / u.max);
 }
 function drawShot(s) {
   const sx = X(s.x), sy = Y(s.z, s.y), tx = (s.dx || 0), ty = ((s.dz || 0) * SN - (s.dy || 0) * CS);
