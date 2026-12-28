@@ -23,10 +23,15 @@ assets = {g: {p.name: stamp(p) for p in sorted((root / g).iterdir()) if p.suffix
 ICON_REF = re.compile(r'((?:\.\./)?icons/([\w.-]+\.(?:png|jpg|webp|svg)))(\?v=[0-9a-f]+)?')
 def stamp_icons(text):
     return ICON_REF.sub(lambda m: m.group(1) + (f'?v={icons[m.group(2)]}' if m.group(2) in icons else (m.group(3) or '')), text)
+# the music isn't downloaded up front: a game that plays it saves each track for offline play the first time it's heard
+tracks = {p.name: stamp(p) for p in sorted((root / 'music').glob('*.m4a'))}
+MUSIC_REF = re.compile(r'(\.\./music/([\w.-]+\.m4a))(\?v=[0-9a-f]+)?')
+def stamp_music(text):
+    return MUSIC_REF.sub(lambda m: m.group(1) + (f'?v={tracks[m.group(2)]}' if m.group(2) in tracks else ''), text)
 AV = re.compile(r'(<script id="asset-versions">)(.*?)(</script>)', re.S)
 changed = 0
 for page, folder in [(root / 'index.html', None)] + [(root / g / 'index.html', g) for g in games]:
-    s = page.read_text(); new = stamp_icons(s)
+    s = page.read_text(); new = stamp_music(stamp_icons(s))
     if folder and AV.search(new):
         new = AV.sub(lambda m: m.group(1) + 'window.AV = ' + json.dumps(assets[folder], separators=(',', ':')) + ';' + m.group(3), new)
     if new != s: page.write_text(new); changed += 1
