@@ -6,7 +6,8 @@ A page opts in by containing <style id="pub-kit"></style> (for the CSS),
 <script id="pub-kit-settings"></script> (window.BB: the sound and theme settings shared by every game, and
 BB.home(): back to all the games, asking "Leave this game?" first whenever BB.leaveRisk() says a game in progress
 would be lost; a game that saves everything leaves BB.leaveRisk unset). <script id="pub-kit-steps"></script> turns .pk-steps help into a carousel.
-<script id="pub-kit-music"></script>, with a <button id="bMusic">, plays the background music. Re-run this after
+<script id="pub-kit-music" data-tracks="../music/one.m4a ../music/two.m4a"></script> plays background music; its on/off
+button is <button id="bMusic">, or a small floating one if the page has none. Re-run this after
 editing tools/pub-kit.css or tools/pub-kit-canvas.js, then run tools/update-sw.py.
 """
 import pathlib, re
@@ -114,7 +115,7 @@ def apply(html):
     html = re.sub(r'<style id="pub-kit">.*?</style>', lambda m: '<style id="pub-kit">\n' + CSS + '\n</style>', html, flags=re.S)
     html = re.sub(r'<script id="pub-kit-canvas">.*?</script>', lambda m: '<script id="pub-kit-canvas">\n' + JS + '\n</script>', html, flags=re.S)
     html = re.sub(r'<script id="pub-kit-settings">.*?</script>', lambda m: '<script id="pub-kit-settings">\n' + SETTINGS + '\n</script>', html, flags=re.S)
-    html = re.sub(r'<script id="pub-kit-music">.*?</script>', lambda m: '<script id="pub-kit-music">\n' + MUSIC + '\n</script>', html, flags=re.S)
+    html = re.sub(r'(<script id="pub-kit-music"[^>]*>).*?</script>', lambda m: m.group(1) + '\n' + MUSIC + '\n</script>', html, flags=re.S)
     html = re.sub(r'<script id="pub-kit-says">.*?</script>', lambda m: '<script id="pub-kit-says">\n' + SAYS + '\n</script>', html, flags=re.S)
     html = re.sub(r'<script id="pub-kit-steps">.*?</script>', lambda m: '<script id="pub-kit-steps">\n' + STEPS + '\n</script>', html, flags=re.S)
     return html
