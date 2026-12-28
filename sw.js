@@ -10,7 +10,7 @@
    - offline: with no connection, pages come from the saved copy, and a page that was never saved falls back to the home page
    - background sync ('bb-save'): finishes saving anything the offline copy is missing, once the connection is back
    - periodic sync ('bb-refresh', about daily, installed app only): checks for a new version and tops up the saved copy */
-const VERSION = 'games-6036a993721b';
+const VERSION = 'games-f6f075495f4e';
 const STAMPED = 'bb-stamped';
 const FILES = [
   './',
@@ -122,12 +122,19 @@ self.addEventListener('periodicsync', event => {
   if (event.tag === 'bb-refresh') event.waitUntil(self.registration.update().catch(() => {}).then(topUp));
 });
 
+// a music player asks for a file in pieces: cut the piece out of the saved copy
+async function part(res, from, to) {
+  const b = await res.blob(), end = to === '' ? b.size - 1 : Math.min(+to, b.size - 1);
+  if (from >= b.size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${b.size}` } });
+  return new Response(b.slice(from, end + 1), { status: 206, headers: { 'Content-Type': res.headers.get('Content-Type') || 'audio/mp4', 'Content-Length': end + 1 - from, 'Content-Range': `bytes ${from}-${end}/${b.size}`, 'Accept-Ranges': 'bytes' } });
+}
+
 async function stampedFile(req, url) {
   const store = await caches.open(STAMPED);
-  const saved = await store.match(url.href);
-  if (saved) return saved;
+  const saved = await store.match(url.href), range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get('range') || '');
+  if (saved) return range ? part(saved, +range[1], range[2]) : saved;
   const res = await fetch(req).catch(() => null);
-  if (res && res.ok && res.type === 'basic') {
+  if (res && res.status === 200 && res.type === 'basic') {   // not a 206: that's only a piece of the file
     // keep only the newest stamp of each file
     for (const old of await store.keys()) { const u = new URL(old.url); if (u.pathname === url.pathname && u.href !== url.href) store.delete(old); }
     await store.put(url.href, res.clone());
