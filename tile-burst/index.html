@@ -280,13 +280,13 @@ document.addEventListener('click', e => {
   if (a && BB.leaveRisk && BB.leaveRisk()) { e.preventDefault(); askLeave(a.getAttribute('href')); }
 }, true);
 </script>
-<script id="pub-kit-music" data-top="63" data-tracks="../music/joystick-joyride.m4a?v=e70ef1ca">
+<script id="pub-kit-music" data-box="222 24 36 360" data-tracks="../music/joystick-joyride.m4a?v=e70ef1ca">
 /* Background music: the tracks named in this script's data-tracks play one after another, quietly, under the sound effects.
    The tracks are already mastered quiet, because iPhones ignore a page's volume setting.
    The note button is the music's own switch and the sound button is only for the effects, so either can be on without
    the other. The note is coloured in while music is really playing. */
 window.BBMusic = (() => {
-  const TRACKS = document.currentScript.dataset.tracks.split(' '), TOP = document.currentScript.dataset.top || 54, SPOT = TRACKS.length > 1 ? 'bearbean-track' : '';
+  const TRACKS = document.currentScript.dataset.tracks.split(' '), TOP = 54, BOX = (document.currentScript.dataset.box || '').split(' ').map(Number), SPOT = TRACKS.length > 1 ? 'bearbean-track' : '';
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   let on = get('bearbean-music', BB.muted ? 'off' : 'on') !== 'off', n = SPOT ? (+get(SPOT, -1) + 1) % TRACKS.length || 0 : 0;   // each visit starts with the next track
   const au = new Audio(); let ready = false, loading = false, touched = false, retry = 0, btn = null;
@@ -324,8 +324,11 @@ window.BBMusic = (() => {
     b.style.cssText = 'position:fixed;top:calc(' + TOP + 'px + env(safe-area-inset-top));z-index:5;width:38px;height:38px;padding:8px;border:0;border-radius:12px;background:rgba(251,247,240,.88);color:#3a2a20;box-shadow:0 2px 5px rgba(0,0,0,.18);cursor:pointer;touch-action:manipulation';
     ['pointerdown', 'touchstart', 'mousedown'].forEach(t => b.addEventListener(t, e => e.stopPropagation()));   // not a move in the game
     b.addEventListener('click', () => b.blur()); document.body.appendChild(b);
-    // keep it at the game's own right edge on wide screens
-    const c = document.querySelector('canvas'), place = () => { b.style.left = Math.round((c ? c.getBoundingClientRect().right : innerWidth) - 46) + 'px'; }; place(); addEventListener('resize', () => setTimeout(place, 60)); return b; };
+    // keep it at the game's own right edge on wide screens. A game that scales its whole canvas gives data-box="x y size
+    // width", in its own units, and the button then moves and grows with the buttons drawn beside it
+    const c = document.querySelector('canvas'), place = () => { const r = c ? c.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth };
+      if (BOX.length === 4 && c) { const k = r.width / BOX[3], z = BOX[2] * k; Object.assign(b.style, { left: r.left + BOX[0] * k + 'px', top: r.top + BOX[1] * k + 'px', width: z + 'px', height: z + 'px', padding: z * .2 + 'px' }); }
+      else b.style.left = Math.round(r.right - 46) + 'px'; }; place(); addEventListener('resize', () => setTimeout(place, 60)); return b; };
   const start = () => { btn = document.getElementById('bMusic') || float(); if (btn) { paint(); btn.onclick = () => { on = !on; retry = 0; put('bearbean-music', on ? 'on' : 'off'); paint(); sync(); if (on) wake(); }; } sync(); };
   document.readyState === 'complete' ? start() : addEventListener('load', start);
   return { get on() { return on; }, get playing() { return !au.paused; }, get track() { return TRACKS[n]; }, audio: au };
