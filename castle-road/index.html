@@ -222,7 +222,7 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>⬆️</div><h3>Upgrade with gold</h3><p>Every enemy stopped pays gold. <b>Tap a tower</b> to upgrade it, up to level 3. Then choose one of <b>two special towers</b> for it. You can sell a tower for some of its gold back.</p></section>
     <section class="pk-step"><div class=pk-step-art>🚩</div><h3>Soldiers and the hero</h3><p>Enemies stop to fight soldiers, which holds them under your towers. Tap a barracks, then the <b>flag</b>, to move its soldiers. Tap <b>Hero</b>, then the road, to send Sir Bruin where he's needed.</p></section>
     <section class="pk-step"><div class=pk-step-art>☄️</div><h3>Two spells</h3><p><b>Troops</b> drops two militia anywhere on the road for a short while. <b>Meteor</b> rains fire on a spot. Each needs a rest before you can use it again.</p></section>
-    <section class="pk-step"><div class=pk-step-art>⭐</div><h3>Waves and stars</h3><p>Press <b>Start battle</b>. Waves come one after another: call the next one early for bonus gold. <b>Brutes and guards</b> wear armour, <b>vampires</b> shrug off magic and <b>saucers</b> fly over your soldiers. Finish with 18 lives or more for three stars.</p></section>
+    <section class="pk-step"><div class=pk-step-art>⭐</div><h3>Waves and stars</h3><p>Press <b>Start battle</b>. Waves come one after another: call the next one early for bonus gold. <b>Magic</b> hits robots and saucers hardest, <b>arrows and soldiers</b> hit zombies hardest, <b>brutes and robots</b> wear armour, and <b>vampires</b> shrug off magic. Finish with 18 lives or more for three stars.</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
   <div class="row2"><button class="btn pk-btn" data-close>Let's play</button></div>
@@ -406,10 +406,10 @@ const FOE = {
   ufo:     { hp: 46, v: .92, dps: 0, gold: 18, spr: 'ufo', fly: true, bar: 1.35 },
   vamp:    { hp: 110, v: .72, dps: 9, mres: .7, gold: 28, spr: 'vamp', sc: 1, bar: 1 },
   guard:   { hp: 340, v: .52, dps: 18, arm: .7, gold: 60, spr: 'guard', sc: .8, lives: 2, bar: 1.15 },
-  warlord: { hp: 2400, v: .4, dps: 45, arm: .35, mres: .35, gold: 200, spr: 'warlord', sc: 1.1, lives: 5, boss: true, bar: 1.55 },
+  warlord: { hp: 2400, v: .4, dps: 45, arm: .35, gold: 200, spr: 'warlord', sc: 1.1, lives: 5, boss: true, bar: 1.55 },
 };
-const NOTE = { runner: 'Runners are weak but quick', brute: 'Brutes wear armour: magic goes through it', ufo: 'Saucers fly over your soldiers: only archers and mages can hit them',
-  vamp: 'Vampires shrug off magic: use arrows and artillery', guard: 'Guards are heavily armoured: use mages', warlord: 'The warlord is coming!' };
+const NOTE = { runner: 'Runners are weak but quick', brute: 'Brutes wear armour: magic goes through it', ufo: 'Saucers fly over your soldiers: mages hit them hardest',
+  vamp: 'Vampires shrug off magic: use arrows and artillery', guard: 'Robot guards are heavily armoured, but magic hits them hard', warlord: 'The warlord is coming!' };
 
 /* ---------- waves ---------- */
 const COST = { zombie: 1, runner: .9, brute: 4, ufo: 2.4, vamp: 3.4, guard: 9 }, GAP = { zombie: .8, runner: .45, brute: 1.6, ufo: 1, vamp: 1.3, guard: 2.4 }, FROM = { zombie: 1, runner: 2, brute: 3, ufo: 4, vamp: 6, guard: 8 };
@@ -616,8 +616,10 @@ function castMeteor(x, z) { for (let i = 0; i < 6; i++) { const a = Math.random(
 
 /* ---------- the fight ---------- */
 const dirOf = (dx, dz) => Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2);   // S, E, N, W
-function hurt(e, dmg, kind) {
-  if (e.dead) return; const F = FOE[e.type]; e.hp -= dmg * (kind === 'magic' ? 1 - (F.mres || 0) : kind === 'phys' ? 1 - (F.arm || 0) : 1);
+// weak spots: magic bites robots and saucers, arrows and blades bite zombies
+const WEAK = { ufo: { magic: 1.5 }, guard: { magic: 1.5 }, warlord: { magic: 1.25 }, zombie: { sharp: 1.5 }, brute: { sharp: 1.5 } };
+function hurt(e, dmg, kind, sharp) {
+  if (e.dead) return; const F = FOE[e.type], wk = WEAK[e.type]; if (wk) dmg *= (kind === 'magic' ? wk.magic : sharp ? wk.sharp : 1) || 1; e.hp -= dmg * (kind === 'magic' ? 1 - (F.mres || 0) : kind === 'phys' ? 1 - (F.arm || 0) : 1);
   if (e.hp <= 0) { e.dead = .001; const p = epos(e); e.dx = p.dx; e.dz = p.dz; gold += F.gold; float(p.x, p.z, '+' + F.gold); SND.fall(); if (F.boss) { burst(p.x, .6, p.z, 26, '#7a5aa6'); SND.boom(); } }
 }
 function killUnit(u) { u.dead = .001; if (u.tgt && u.tgt.blocker === u) u.tgt.blocker = null; u.tgt = null; SND.fall(); if (u.hero) tip(`The hero has fallen! Back in ${u.respawn} seconds`); }
@@ -638,7 +640,7 @@ function unitTick(u, dt) {
   if (e) {
     const p = epos(e), dx = p.x - u.x, dz = p.z - u.z, d = Math.hypot(dx, dz); u.dir = dirOf(dx, dz);
     if (d > .38) { const st = Math.min(d - .34, 2.4 * dt); u.x += dx / d * st; u.z += dz / d * st; u.moving = true; u.t += dt * 3; }
-    else { u.fight = true; u.idle = 0; u.t += dt * 2.2; hurt(e, u.dps * dt, 'phys'); if ((u.snd -= dt) <= 0) { u.snd = .45 + Math.random() * .3; SND.clash(); } if (u.regen) u.hp = Math.min(u.max, u.hp + u.max * .03 * dt); }
+    else { u.fight = true; u.idle = 0; u.t += dt * 2.2; hurt(e, u.dps * dt, 'phys', true); if ((u.snd -= dt) <= 0) { u.snd = .45 + Math.random() * .3; SND.clash(); } if (u.regen) u.hp = Math.min(u.max, u.hp + u.max * .03 * dt); }
   } else {
     const dx = u.hx - u.x, dz = u.hz - u.z, d = Math.hypot(dx, dz);
     if (d > .04) { const st = Math.min(d, 2.4 * dt); u.x += dx / d * st; u.z += dz / d * st; u.moving = true; u.t += dt * 3; u.dir = dirOf(dx, dz); }
@@ -659,7 +661,7 @@ function impact(s, e) {
   const x = s.tx, z = s.tz;
   if (s.splash) { burst(x, s.ty, z, 7, s.kind === 'orb' ? s.col : '#5a5a66'); if (s.kind === 'ball') SND.boom();
     for (const o of foes) { if (o.dead || (FOE[o.type].fly && !s.air)) continue; const q = epos(o); if (Math.hypot(q.x - x, q.z - z) < s.splash) { hurt(o, o === e ? s.dmg : s.dmg * .6, s.dk); touch(o, s); } } }
-  else if (e) { hurt(e, s.dmg, s.dk); touch(e, s); }
+  else if (e) { hurt(e, s.dmg, s.dk, s.dk !== 'magic'); touch(e, s); }
   if (s.chain && e) { let from = e; const hit = new Set([e]);
     for (let k = 0; k < s.chain; k++) { let nb = null, nd = 1.7; const a = epos(from); for (const o of foes) { if (o.dead || hit.has(o)) continue; const q = epos(o), d = Math.hypot(q.x - a.x, q.z - a.z); if (d < nd) { nd = d; nb = o; } }
       if (!nb) break; const q = epos(nb); zaps.push({ x0: a.x, z0: a.z, x1: q.x, z1: q.z, t: 0 }); hurt(nb, s.dmg * .5, 'magic'); hit.add(nb); from = nb; } }
