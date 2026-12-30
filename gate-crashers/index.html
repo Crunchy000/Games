@@ -70,13 +70,14 @@
   .info small { margin-right:3px; letter-spacing:.06em; }
   .prog { flex:1 1 0; height:10px; border-radius:6px; background:var(--panel); overflow:hidden; }
   .prog i { display:block; height:100%; width:0; border-radius:6px; background:var(--accent); }
-  .shop { position:absolute; left:8px; right:8px; bottom:8px; display:none; grid-template-columns:repeat(4, 1fr); gap:6px; z-index:2; }
+  .shop { position:absolute; left:8px; right:8px; bottom:8px; display:none; grid-template-columns:repeat(5, 1fr); gap:4px; z-index:2; }
   .shop.show { display:grid; }
   .upg { display:flex; flex-direction:column; align-items:center; padding:7px 2px 8px; cursor:pointer; font:inherit; color:#3b2e22 !important; background:rgba(251,247,240,.96) !important; min-width:0; }
   .upg i { font-style:normal; font-size:1.35rem; line-height:1.2; }
-  .upg b { font-size:.8rem; font-weight:900; }
-  .upg small { font-size:.68rem; font-weight:700; color:#6e6152; white-space:nowrap; margin:1px 0 5px; }
+  .upg b { font-size:.72rem; font-weight:900; }
+  .upg small { font-size:.6rem; font-weight:700; color:#6e6152; white-space:nowrap; margin:1px 0 5px; }
   .upg em { font-style:normal; font-size:.8rem; font-weight:900; background:#f2b33a; color:#5a3a0a; border-radius:999px; padding:2px 10px; }
+  .link[hidden] { display:none; }
   .upg:disabled em { background:#ddd2c0; color:#8e7f6c; }
   .upg:disabled { opacity:.92 !important; }
   .upg:disabled i { opacity:.6; }
@@ -217,7 +218,8 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>🚪</div><h3>Pick a gate</h3><p>Run through a <b>blue gate</b> to gain knights: +20 adds twenty and ×2 doubles them. A <b>red gate</b> takes knights away.</p></section>
     <section class="pk-step"><div class=pk-step-art>🏹</div><h3>Shoot the numbers up</h3><p>Your knights shoot as they run. Line up with a + or − gate early and <b>every arrow that hits it raises the number</b>. Even a red gate can turn blue.</p></section>
     <section class="pk-step"><div class=pk-step-art>⚔️</div><h3>Fight and dodge</h3><p>Each enemy costs about one knight, so <b>thin them out with arrows</b> first. Steer round rolling logs, battering rams and fences. Break a <b>crystal</b> for rapid fire.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Crash the castle</h3><p>Beat the guards at the end of the road to win gold for <b>upgrades</b>. Every fifth level a <b>dragon</b> is waiting: move out of the red before it breathes.</p></section>
+    <section class="pk-step"><div class=pk-step-art>✨</div><h3>Extras on the road</h3><p><b>Gold gates</b> give fire arrows, a shield or rapid fire. Shoot open a <b>cage</b> to free more knights, and shoot a <b>powder keg</b> to blow up the mob beside it.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Crash the castle</h3><p>Beat the guards at the end of the road to win gold for <b>upgrades</b>. Every fifth level a <b>dragon</b> is waiting: move out of the red before it breathes. Finish with plenty of knights for <b>three stars</b> and extra gold.</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
   <div class="row2"><button class="btn pk-btn" data-close>Let's play</button></div>
@@ -228,6 +230,7 @@ html, body { overscroll-behavior:none; }
   <div class="stats" id="oStats"></div>
   <div class="pk-says" data-lines='["So many knights! I lost count, Bear.", "Always go for the biggest number.", "Next time we shoot the red ones, too.", "Mind the logs!"]'><img src="../icons/bean.png?v=2ef68eca" alt=""><div><b>Bean</b><span></span></div></div>
   <div class="row2"><button class="btn pk-btn" id="again">Play again</button></div>
+  <button class="link" id="redo">Play this level again</button>
 </div></div>
 
 
@@ -357,11 +360,12 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>>
 
 /* ---------- saved progress and the upgrades gold buys ---------- */
 const KEY = 'gatecrashers';
-let S = { v: 1, level: 1, gold: 0, up: {}, best: 0, seenHelp: false, muted: false };
+let S = { v: 1, level: 1, gold: 0, up: {}, best: 0, stars: {}, seenHelp: false, muted: false };
 try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.v === 1) S = Object.assign(S, d); } catch (e) {}
 if (BB.muted === null) BB.muted = S.muted; else S.muted = BB.muted;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const UP = {
+  hero:    { name: 'Champion', icon: '👑', say: l => `Mobs −${Math.min(60, 4 * l)}%` },
   men:     { name: 'Recruits', icon: '🛡️', say: l => `Start with ${5 + 2 * l}` },
   bow:     { name: 'Bows',     icon: '🏹', say: l => `Arrows +${15 * l}%` },
   sword:   { name: 'Swords',   icon: '⚔️', say: l => `Melee +${10 * l}%` },
@@ -380,7 +384,7 @@ const THEMES = [
 ];
 const DRAGONS = ['green', 'red', 'blue', 'gold', 'bone'];
 let theme = THEMES[0], items = [], decos = [], coins = [], END = 100, boss = null, fair = 0;
-const GATE_TXT = g => g.op === '+' ? (g.v >= 0 ? '+' : '−') + Math.abs(Math.round(g.v)) : g.op === 'x' ? '×' + g.v : '÷' + g.v;
+const GATE_TXT = g => g.op === 'p' ? { fire: 'FIRE', shield: 'SHIELD', rapid: 'RAPID' }[g.p] : g.op === '+' ? (g.v >= 0 ? '+' : '−') + Math.abs(Math.round(g.v)) : g.op === 'x' ? '×' + g.v : '÷' + g.v;
 
 // every level is built from its number, so trying again meets the same road. `E` follows how big a steady player's
 // army should be by then, and the gates, mobs and garrison are sized from it
@@ -391,7 +395,7 @@ function buildLevel(n) {
   let E = 5 + 1.15 * (n - 1), z = 15; if (E > 60) E = 60 + (E - 60) * .4;
   const add = (z, a, b, step, slide) => items.push({ t: 'gates', z, step, slide: slide || 0, ph: R() * 6.3, g: [{ x: -HW / 2, ...a }, { x: HW / 2, ...b }], used: false });
   const nice = v => { v = Math.round(v); return v > 40 ? Math.round(v / 5) * 5 : v; };
-  let ng = 0, doubled = false, red = false;
+  let ng = 0, doubled = false, red = false; const given = {}, keg = m => items.push({ t: 'keg', m, side: m.x > 0 ? -1 : 1, c: 5, x: m.x, z: m.z });
   function gates() {
     const step = Math.max(1, Math.round(E / 45)), k = ng++ ? R() : .9; let a, b, gain;
     if (n > 1 && k < .2 && !doubled) { doubled = true; a = { op: 'x', v: 2 }; const v = nice(E * between(.45, .8)); b = { op: '+', v }; gain = Math.max(E, v + step * 13); }                       // double, or a sum you can raise?
@@ -399,19 +403,22 @@ function buildLevel(n) {
     else if (n > 5 && k < .4 && !red) { red = true; a = { op: '/', v: 2 }; b = { op: '+', v: -nice(E * between(.1, .22)) - 1 }; gain = b.v + step * 14; }
     else if (k < .7) { red = false; const v = nice(E * between(.2, .36)) + 2; a = { op: '+', v }; b = { op: '+', v: -nice(E * between(.15, .4)) - 1 }; gain = v + step * 14; }
     else { red = false; const v = nice(E * between(.22, .38)) + 2; a = { op: '+', v }; b = { op: '+', v: Math.max(1, nice(v * between(.3, .6))) }; gain = v + step * 14; }
+    // now and then the lesser gate is a gold one instead: fire arrows and a shield once a level each, otherwise rapid fire
+    if (n > 2 && ng > 1 && a.op !== '/' && !(a.op === '+' && a.v < 0) && R() < .24) { const p = !given.fire && R() < .4 ? 'fire' : !given.shield && R() < .6 ? 'shield' : 'rapid'; given[p] = true; b = { op: 'p', p }; }
     if (R() < .5) [a, b] = [b, a]; add(z, a, b, step, n > 6 && R() < .3 ? .5 : 0); E = Math.max(4, E + gain * .92); z += between(11, 13);
   }
-  function mob(k = 1) { const brute = n > 3 && R() < .3, c = Math.max(3, Math.round(E * between(.3, .48) * (.65 + hard * .75) * k)); items.push({ t: 'mob', z, x: between(-.8, .8), c, who: brute ? 'br' : theme.foe, u: [] }); E -= c * .5; z += between(9, 11); }
+  function mob(k = 1) { const brute = n > 3 && R() < .3, c = Math.max(3, Math.round(E * between(.3, .48) * (.65 + hard * .75) * k)); items.push({ t: 'mob', z, x: between(-.8, .8), c, who: brute ? 'br' : theme.foe, u: [] }); if (n > 3 && R() < .3) keg(items[items.length - 1]); E -= c * .5; z += between(9, 11); }
   function fence() { const s = R() < .5 ? -1 : 1, hp = Math.max(4, Math.round(E * between(.3, .6))); items.push({ t: 'fence', z, x: s * HW / 2, side: s, c: hp, max: hp }); if (R() < .7) row(s * HW / 2, z + 2, 5); else row(-s * HW / 2, z - 3, 5); z += between(8, 10); }
   function log() { const m = n > 7 && R() < .5 ? 2 : 1; for (let i = 0; i < m; i++) { items.push({ t: 'log', z, x: 0, ph: R() * 6.3, w: between(1.2, 1.7) * (R() < .5 ? -1 : 1) }); z += 4; } E *= .95; z += between(5, 6); }
   function ram() { const s = R() < .5 ? -1 : 1; items.push({ t: 'ram', z: z + 9, x: s * between(.6, 1.6), go: false }); if (n > 9) items.push({ t: 'ram', z: z + 15, x: -s * between(.6, 1.6), go: false }); E *= .95; z += between(8, 10); }
-  function totem() { const s = R() < .5 ? -1 : 1, hp = Math.max(4, Math.round(E * .35)); items.push({ t: 'totem', z, x: s * 1.5, c: hp, max: hp }); z += between(7, 9); }
+  function totem() { const s = R() < .5 ? -1 : 1, hp = Math.max(3, Math.round(.35 * Math.pow(E, .75) * between(.7, 1.1))); items.push({ t: 'totem', z, x: s * 1.5, c: hp, max: hp }); z += between(7, 9); }
+  function cage() { const s = R() < .5 ? -1 : 1, hp = Math.max(3, Math.round(.3 * Math.pow(E, .75) * between(.7, 1.1))), free = Math.max(3, nice(E * between(.2, .35))); items.push({ t: 'cage', z, x: s * 1.45, c: hp, max: hp, free }); E += free * .6; z += between(7, 9); }
   function row(x, z0, k) { for (let i = 0; i < k; i++) coins.push({ x, z: z0 + i * .8, got: false }); }
   gates(); if (n === 1) { gates(); mob(.8); gates(); row(1.3, z - 5, 5); }
   else {
-    const k = 4 + Math.min(3, Math.floor(n / 4)), haz = ['fence', 'log', 'ram', 'totem'].slice(0, n < 3 ? 1 : n < 4 ? 2 : 4); let last = '';
+    const k = 4 + Math.min(3, Math.floor(n / 4)), haz = n < 3 ? ['fence', 'cage'] : n < 4 ? ['fence', 'log', 'cage'] : ['fence', 'log', 'ram', 'totem', 'cage']; let last = '';
     for (let i = 0; i < k; i++) {
-      if (i === 0 || R() < .55) mob(); else { let h = pick(haz); if (h === last) h = pick(haz); last = h; ({ fence, log, ram, totem })[h](); }
+      if (i === 0 || R() < .55) mob(); else { let h = pick(haz); if (h === last) h = pick(haz); last = h; ({ fence, log, ram, totem, cage })[h](); }
       if (R() < .4) row(pick([-1.5, 0, 1.5]), z - 7, 5);
       gates(); if (R() < .25) gates();
     }
@@ -419,7 +426,7 @@ function buildLevel(n) {
   }
   END = z + 5; fair = E;
   if (isBoss) boss = { kind: DRAGONS[(n / BOSS_EVERY - 1) % DRAGONS.length], z: END + 1.5, x: 0, t: 0, hp: 0, max: Math.round(E * (1.5 + hard * 1.5)), next: 2.2, zone: null, fire: 0, dead: 0, bite: 0 }, boss.hp = boss.max;
-  else items.push({ t: 'mob', z: END, x: 0, c: Math.max(5, Math.round(E * (.5 + .6 * hard))), who: theme.foe, u: [], last: true });
+  else { items.push({ t: 'mob', z: END, x: 0, c: Math.max(5, Math.round(E * (.5 + .6 * hard))), who: theme.foe, u: [], last: true }); if (n > 3 && R() < .35) keg(items[items.length - 1]); }
   let tot = 0; for (const d of theme.deco) tot += d[1];
   for (let q = -4; q < END + 40; q += .85) for (const s of [-1, 1]) if (R() < .7) { let r = R() * tot, i = 0; while ((r -= theme.deco[i][1]) > 0) i++; decos.push({ n: theme.deco[i][0], x: s * (HW + 1 + Math.pow(R(), 1.6) * 7), z: q + R() * .8, s: .8 + R() * .6 }); }
   decos.sort((a, b) => a.z - b.z);
@@ -453,24 +460,32 @@ const RATE = 7;
 
 function shoot(dt) {
   const far = phase === 'boss' ? 40 : REACH; army.shot += dt * RATE * (rapid > 0 ? 1.8 : 1);
-  while (army.shot >= 1) { army.shot--; const w = widthOf(shown(army.n), GAP) * .75; arrows.push({ x: clamp(army.x + rand(-w, w), -HW, HW), z: army.z + depthOf(shown(army.n), GAP) * .6, d: 0, far, dmg: firepower() / RATE / (rapid > 0 ? 1.8 : 1) }); SND.arrow(); }
+  while (army.shot >= 1) { army.shot--; const w = widthOf(shown(army.n), GAP) * .75; arrows.push({ x: clamp(army.x + rand(-w, w), -HW, HW), z: army.z + depthOf(shown(army.n), GAP) * .6, d: 0, far, dmg: firepower() / RATE / (rapid > 0 ? 1.8 : 1) * (army.fire ? 1.5 : 1) }); SND.arrow(); }
 }
 function hitItem(o, a) {   // does arrow a strike o on its way past?
   if (o.t === 'gates') { if (o.used) return false; for (const g of o.g) { const gx = g.x + slideOf(o); if (Math.abs(a.x - gx) < HW / 2 - .06) { if (g.op === '+') { const was = g.v; g.v += o.step; g.hit = 1; if (was < 0 && g.v >= 0) SND.turn(); } else g.hit = .4; return true; } } return false; }
   if (o.t === 'mob') { if (o.c <= 0 || Math.abs(a.x - o.x) > widthOf(Math.min(SHOWF, o.c), GAP) + .25) return false; o.c -= a.dmg * (o.last ? .5 : 1); o.hurt = 1; if (o.c < .5) felled(o); return true; }   // the castle's guards hide behind the parapet
-  if (o.t === 'fence' || o.t === 'totem') { if (o.c <= 0 || Math.abs(a.x - o.x) > (o.t === 'fence' ? 1.25 : .8)) return false; o.c -= a.dmg; o.hurt = 1; if (o.c < .5) felled(o); return true; }
+  if (o.t === 'keg') { if (o.c <= 0 || Math.abs(a.x - o.x) > .42) return false; o.c--; o.hurt = 1; if (o.c <= 0) boom(o); return true; }
+  if (o.t === 'fence' || o.t === 'totem' || o.t === 'cage') { if (o.c <= 0 || Math.abs(a.x - o.x) > (o.t === 'fence' ? 1.25 : .8)) return false; o.c -= a.dmg; o.hurt = 1; if (o.c < .5) felled(o); return true; }
   return false;
 }
 function felled(o) {
   o.c = 0; if (o.t === 'mob') { const p = o.u || []; for (const d of p) burst(o.x + d.x, .3, o.z + d.z, 2, FOEC); o.u = []; SND.fall(); if (o.last) victory(); }
   else if (o.t === 'fence') { burst(o.x, .5, o.z, 16, '#c96f45'); SND.crash(); }
+  else if (o.t === 'cage') { burst(o.x, .6, o.z, 16, '#c3cede'); gain(o.free); pop('+' + o.free + ' freed!', o.x, o.z, '#c8e6ff', 1.15); SND.gate(.5); }
   else { burst(o.x, .7, o.z, 18, '#d58cff'); rapid = 7; pop('Rapid fire!', o.x, o.z, '#f0c8ff', 1.1); SND.power(); }
 }
+// a powder keg takes most of the mob beside it along
+function boom(o) { const m = o.m, k = Math.ceil(m.c * .6); o.c = 0; burst(o.x, .5, o.z, 26, '#ffb04a'); burst(o.x, .8, o.z, 12, '#6e6258'); for (let i = 0; i < 14; i++) burst(m.x + rand(-1, 1), .4, m.z + rand(-.8, .8), 1, '#ffd24a');
+  pop('Boom! −' + k, m.x, m.z, '#ffd9a0', 1.2); SND.crash(); m.c -= k; m.hurt = 1; if (m.c < .5) felled(m); }
+function useShield() { army.shield = 0; pop('Shield!', army.x, army.z + 1, '#bfe3ff', 1.2); burst(army.x, .6, army.z, 16, '#9fd0ff'); SND.turn(); }
 const slideOf = o => o.slide ? Math.sin(time * 1.1 + o.ph) * o.slide : 0;
 
 function throughGate(o) {
   o.used = true; const s = slideOf(o); let g = null; for (const q of o.g) if (Math.abs(army.x - q.x - s) <= HW / 2) g = q; if (!g) g = army.x < s ? o.g[0] : o.g[1];
-  g.went = 0; o.at = 0; const was = Math.round(army.n), v = Math.round(g.v); let d;
+  g.went = 0; o.at = 0;
+  if (g.op === 'p') { SND.power(); if (g.p === 'fire') { army.fire = true; pop('Fire arrows!', army.x, army.z + 1, '#ffd08a', 1.2); } else if (g.p === 'shield') { army.shield = 1; pop('Shield!', army.x, army.z + 1, '#bfe3ff', 1.2); } else { rapid = 12; pop('Rapid fire!', army.x, army.z + 1, '#f0c8ff', 1.2); } return; }
+  const was = Math.round(army.n), v = Math.round(g.v); let d;
   if (g.op === '+') d = v; else if (g.op === 'x') d = was * (g.v - 1); else d = -Math.ceil(was * (1 - 1 / g.v));
   if (d > 0) { gain(d); pop('+' + d, army.x, army.z + 1, '#c8e6ff', 1.3); SND.gate(d / was); } else if (d < 0) { pop('−' + -d, army.x, army.z + 1, '#ffc4b8', 1.3); SND.bad(); lose(-d); } else SND.pick();
 }
@@ -488,6 +503,8 @@ function update(dt) {
       if (o.z - r < front + .15 && o.z > army.z - 1.5 && (o.t === 'mob' || Math.abs(army.x - o.x) < 1.15)) { foe = o; break; } }
     if (!foe) { army.z += SPEED * dt; shoot(dt); }
   }
+  if (foe && foe.t === 'mob' && !foe.hero && lv('hero')) { foe.hero = 1; const k = Math.min(foe.c, Math.max(2 * lv('hero'), Math.round(foe.c * Math.min(.6, .04 * lv('hero')))));
+    foe.c -= k; foe.hurt = 1; pop('Champion! −' + Math.round(k), foe.x, foe.z, '#ffe08a', 1.15); burst(foe.x, .5, foe.z - .6, 16, '#ffe08a'); SND.thud(); if (foe.c < .5) { felled(foe); foe = null; } }
   if (foe) {
     const k = (5 + .5 * Math.min(army.n, foe.c)) * dt; SND.clash(); const d = Math.min(k, foe.c); foe.c -= d * (foe.t === 'fence' ? 1.6 : 1); foe.fight = .2; if (Math.random() < dt * 14) burst(lerp(army.x, foe.x, .5) + rand(-.7, .7), .5, lerp(army.z, foe.z, .6), 2, '#fff3c4');
     lose(d / power()); if (phase === 'lost') return; if (foe.c < .5) felled(foe);
@@ -497,11 +514,12 @@ function update(dt) {
     if (o.t === 'gates') { if (o.used) o.at += dt; else if (run && army.z + .3 >= o.z) { throughGate(o); if (phase === 'lost') return; } for (const g of o.g) if (g.hit > 0) g.hit -= dt * 5; }
     else if (o.t === 'mob') { if (o.c > 0) { const k = Math.min(SHOWF, Math.ceil(o.who === 'br' ? o.c / 6 : o.c)); fillFoe(o, k); if (o.hurt > 0) o.hurt -= dt * 6; if (o.fight > 0) o.fight -= dt;
       if (run && !foe && !o.last && o.z - army.z < 8) { o.x += clamp(army.x - o.x, -1.5 * dt, 1.5 * dt); o.z -= 1.2 * dt; o.run = true; } } }
-    else if (o.t === 'fence' || o.t === 'totem') { if (o.hurt > 0) o.hurt -= dt * 6; }
+    else if (o.t === 'fence' || o.t === 'totem' || o.t === 'cage') { if (o.hurt > 0) o.hurt -= dt * 6; }
+    else if (o.t === 'keg') { if (o.c > 0) { const m = o.m; if (m.c <= 0) o.c = 0; else { const n = Math.min(SHOWF, m.c); o.x = clamp(m.x + o.side * (widthOf(n, GAP) + .6), -HW + .4, HW - .4); o.z = m.z - depthOf(n, GAP) * .8 - .5; } if (o.hurt > 0) o.hurt -= dt * 6; } }
     else if (o.t === 'log' || o.t === 'ram') {
       if (o.t === 'log') o.x = Math.sin(time * o.w + o.ph) * 1.5; else { if (!o.go && o.z - army.z < 17) { o.go = true; SND.horn(); } if (o.go && phase !== 'ready') o.z -= 2.6 * dt; }
-      const hw = o.t === 'log' ? .95 : .55, hd = o.t === 'log' ? .22 : .7; if (!over && phase === 'run') { const each = Math.max(1, army.n / Math.max(1, army.u.length)); let hit = 0;
-        for (let i = army.u.length - 1; i >= 0; i--) { const u = army.u[i]; if (Math.abs(army.x + u.x - o.x) < hw && Math.abs(army.z + u.z - o.z) < hd) { burst(army.x + u.x, .35, army.z + u.z, 3, OURC); army.u.splice(i, 1); hit++; } }
+      const hw = o.t === 'log' ? .95 : .55, hd = o.t === 'log' ? .22 : .7; if (!over && phase === 'run' && !o.spent) { const each = Math.max(1, army.n / Math.max(1, army.u.length)); let hit = 0;
+        for (let i = army.u.length - 1; i >= 0; i--) { const u = army.u[i]; if (Math.abs(army.x + u.x - o.x) < hw && Math.abs(army.z + u.z - o.z) < hd) { if (army.shield) { useShield(); o.spent = true; break; } burst(army.x + u.x, .35, army.z + u.z, 3, OURC); army.u.splice(i, 1); hit++; } }
         if (hit) { SND.thud(); lose(hit * each * .8); if (phase === 'lost') return; fill(army.u, shown(army.n)); } }
     }
   }
@@ -531,7 +549,7 @@ function bossTick(dt) {
   if (!b.zone && b.next <= 0) { const w = level > 14 ? 1.5 : 1.3; b.zone = { x: clamp(army.x + rand(-.3, .3), -HW + w, HW - w), w, t: 0, d: Math.max(.85, 1.25 - level * .008) }; SND.growl(); }
   if (b.zone) { b.zone.t += dt; if (b.zone.t >= b.zone.d && !b.zone.lit) { b.zone.lit = true; b.fire = .55; SND.fire(); const each = army.n / Math.max(1, army.u.length); let hit = 0;
       for (let i = 0; i < army.u.length; i++) if (Math.abs(army.x + army.u[i].x - b.zone.x) < b.zone.w) hit++; for (let k = 0; k < 26; k++) burst(b.zone.x + rand(-b.zone.w, b.zone.w), .2, army.z + rand(-1.5, 1.5), 1, ['#ffb04a', '#ff7a3a', '#ffe08a'][k % 3]);
-      if (hit) { const dead = Math.min(army.n, Math.max(hit * each * .42, 1)); pop('−' + Math.round(dead), army.x, army.z + 1, '#ffc4b8', 1.2); lose(dead); if (phase === 'lost') return; } }
+      if (hit && army.shield) useShield(); else if (hit) { const dead = Math.min(army.n, Math.max(hit * each * .42, 1)); pop('−' + Math.round(dead), army.x, army.z + 1, '#ffc4b8', 1.2); lose(dead); if (phase === 'lost') return; } }
     if (b.zone.t > b.zone.d + .45) { b.zone = null; b.next = Math.max(1, 1.9 - level * .012); } }
 }
 function go() { if (phase !== 'ready') return; phase = 'run'; shop(false); tip(''); audio(); SND.horn(); }
@@ -553,12 +571,12 @@ function badge(s, x, y, z, col, size = .5) { proj(x, y, z); const f = clamp(P.k 
 function drawGates(o) {
   const s = slideOf(o), fade = o.used ? Math.max(0, 1 - o.at * 2.4) : 1; if (fade <= 0) return;
   for (const g of o.g) {
-    const good = g.op === 'x' || g.op === '+' && Math.round(g.v) >= 0, x0 = g.x + s - HW / 2 + .07, x1 = g.x + s + HW / 2 - .07, big = o.used && 'went' in g ? 1 + o.at * .6 : 1; ctx.globalAlpha = o.used && !('went' in g) ? fade * .5 : fade;
-    const c = good ? ['rgba(88,152,255,.78)', 'rgba(52,104,226,.5)', '#2f62d8', '#dbe8ff'] : ['rgba(255,112,92,.78)', 'rgba(214,58,48,.5)', '#c23a30', '#ffe0da'];
+    const gold = g.op === 'p', good = g.op === 'x' || g.op === '+' && Math.round(g.v) >= 0, x0 = g.x + s - HW / 2 + .07, x1 = g.x + s + HW / 2 - .07, big = o.used && 'went' in g ? 1 + o.at * .6 : 1; ctx.globalAlpha = o.used && !('went' in g) ? fade * .5 : fade;
+    const c = gold ? ['rgba(255,200,70,.85)', 'rgba(230,150,30,.55)', '#b3740f', '#fff1c9'] : good ? ['rgba(88,152,255,.78)', 'rgba(52,104,226,.5)', '#2f62d8', '#dbe8ff'] : ['rgba(255,112,92,.78)', 'rgba(214,58,48,.5)', '#c23a30', '#ffe0da'];
     proj(x0, .1, o.z); const ax = P.x, ay = P.y, k = P.k; proj(x1, .1, o.z); const bx = P.x; proj(x0, 1.75 * big, o.z); const ty = P.y;
     const gr = ctx.createLinearGradient(0, ty, 0, ay); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]); ctx.fillStyle = gr; ctx.fillRect(ax, ty, bx - ax, ay - ty);
     ctx.fillStyle = c[2]; const pw = k * .11; ctx.fillRect(ax - pw / 2, ty - k * .12, pw, ay - ty + k * .16); ctx.fillRect(bx - pw / 2, ty - k * .12, pw, ay - ty + k * .16); ctx.fillStyle = c[3]; ctx.fillRect(ax, ty - k * .05, bx - ax, k * .1);
-    const t = GATE_TXT(g), f = k * (t.length > 4 ? .66 : .84) * (1 + Math.max(0, g.hit || 0) * .12); label(t, (ax + bx) / 2, (ty + ay) / 2 + f * .04, f, '#fff', c[2]);
+    const t = GATE_TXT(g), f = k * (t.length > 5 ? .5 : t.length > 4 ? .6 : .84) * (1 + Math.max(0, g.hit || 0) * .12); label(t, (ax + bx) / 2, (ty + ay) / 2 + f * .04, f, '#fff', c[2]);
   } ctx.globalAlpha = 1;
 }
 const FR = 11;
@@ -575,29 +593,39 @@ function draw(now) {
   ctx.fillStyle = 'rgba(30,20,40,.2)'; ctx.beginPath(); const sh = (x, z, r) => { proj(x, 0, z); const q = P.k * r; ctx.moveTo(P.x + q, P.y); ctx.ellipse(P.x, P.y, q, q * .5, 0, 0, 6.3); };
   for (const u of army.u) sh(army.x + u.x, army.z + u.z, .2); for (const o of items) { if (o.z < camZ - 4 || o.z > camZ + SEE) continue; if (o.t === 'mob') for (const u of o.u) sh(o.x + u.x, o.z + u.z, o.who === 'br' ? .4 : .2); else if (o.t === 'ram') sh(o.x, o.z, .7); }
   if (boss) sh(boss.x, boss.z, 1.3); ctx.fill();
+  if (army.shield) { proj(army.x, 0, army.z); const r = P.k * (widthOf(army.u.length, GAP) + .55); ctx.strokeStyle = `rgba(150,205,255,${.65 + .25 * Math.sin(now / 200)})`; ctx.lineWidth = Math.max(2, P.k * .09); ctx.beginPath(); ctx.ellipse(P.x, P.y, r, r * .62, 0, 0, 6.3); ctx.stroke(); ctx.fillStyle = 'rgba(150,205,255,.12)'; ctx.fill(); }
   // everything that stands, far to near
   const L = [];
   for (const d of decos) if (d.z > camZ - 5 && d.z < camZ + SEE + 4) L.push([d.z, 0, d]);
   for (const o of items) { if (o.z < camZ - 5 || o.z > camZ + SEE + 2) continue; if (o.t === 'mob') { for (const u of o.u) L.push([o.z + u.z, 1, u, o]); } else L.push([o.z, o.t === 'gates' ? 2 : 3, o]); }
   for (const u of army.u) L.push([army.z + u.z, 4, u]); for (const c of coins) if (!c.got && c.z > camZ - 4 && c.z < camZ + SEE) L.push([c.z, 5, c]);
+  if (lv('hero') && army.u.length) L.push([army.z + depthOf(army.u.length, GAP) * .8 + (army.fight ? .55 : .3), 8]);
   if (boss) L.push([boss.z, 6]); if (END + 5 < camZ + SEE + 14) L.push([END + 5, 7]);
   L.sort((a, b) => b[0] - a[0]);
   for (const [, t, o, m] of L) {
     if (t === 0) spr(o.n, o.x, 0, o.z, o.s);
     else if (t === 1) { const w = m.who, f = m.fight > 0 ? w + 'a' + Math.floor(now / 110 + o.ph * 3) % 3 : w + 'r' + (m.run || m.last && phase === 'run' && m.z - army.z < 9 ? Math.floor(now / 1000 * FR + o.ph * 6) % 6 : (Math.floor(now / 260 + o.ph * 6) % 2) * 3); spr(f, m.x + o.x, 0, m.z + o.z, w === 'br' ? 1.15 : 1); }
     else if (t === 2) drawGates(o);
-    else if (t === 3) { if ((o.t === 'fence' || o.t === 'totem') && o.c <= 0) continue; const j = o.hurt > 0 ? Math.sin(now / 18) * .03 : 0;
+    else if (t === 3) { if ((o.t === 'fence' || o.t === 'totem' || o.t === 'cage' || o.t === 'keg') && o.c <= 0) continue; const j = o.hurt > 0 ? Math.sin(now / 18) * .03 : 0;
       if (o.t === 'fence') { spr('fence', o.x - .62 + j, 0, o.z, 1.22); spr('fence', o.x + .62 + j, 0, o.z, 1.22); badge(Math.ceil(o.c), o.x, 1.55, o.z, '#a4552f'); }
       else if (o.t === 'totem') { spr('totem', o.x + j, 0, o.z, 1.15); badge(Math.ceil(o.c), o.x, 1.6, o.z, '#8a4fc0'); }
+      else if (o.t === 'cage') { for (const q of [-.32, 0, .32]) spr('knr0', o.x + q, 0, o.z + (q ? .12 : -.1), .92); proj(o.x - .62 + j, 0, o.z - .25); const x0 = P.x, y0 = P.y, k = P.k; proj(o.x + .62 + j, 1.25, o.z - .25); const x1 = P.x, y1 = P.y;
+        ctx.strokeStyle = '#56627a'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.5, k * .05); ctx.beginPath(); for (let i = 0; i <= 6; i++) { const x = lerp(x0, x1, i / 6); ctx.moveTo(x, y0); ctx.lineTo(x, y1); } ctx.stroke();
+        ctx.lineWidth = Math.max(2, k * .09); ctx.strokeStyle = '#3f4a60'; ctx.beginPath(); ctx.moveTo(x0, y1); ctx.lineTo(x1, y1); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.stroke(); badge('+' + o.free, o.x, 2.08, o.z, '#3566dc', .42); badge(Math.ceil(o.c), o.x, 1.58, o.z, '#56627a', .42); }
+      else if (o.t === 'keg') { proj(o.x + j, 0, o.z); const k = P.k, w = k * .27, h = k * .62, x = P.x, y = P.y; ctx.fillStyle = '#9a5a2e'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w, y - h, w * 2, h, w * .45) : ctx.rect(x - w, y - h, w * 2, h); ctx.fill();
+        ctx.fillStyle = '#c23a30'; ctx.fillRect(x - w, y - h * .62, w * 2, h * .26); ctx.fillStyle = '#5f3a22'; ctx.fillRect(x - w, y - h * .86, w * 2, h * .08); ctx.fillRect(x - w, y - h * .2, w * 2, h * .08);
+        ctx.strokeStyle = '#4a3a30'; ctx.lineWidth = Math.max(1.5, k * .04); ctx.beginPath(); ctx.moveTo(x, y - h); ctx.quadraticCurveTo(x + w * .5, y - h * 1.25, x + w * .7, y - h * 1.18); ctx.stroke(); ctx.fillStyle = Math.floor(now / 90) % 2 ? '#ffd24a' : '#ff9a3a'; ctx.beginPath(); ctx.arc(x + w * .7, y - h * 1.18, k * .055, 0, 6.3); ctx.fill(); }
       else if (o.t === 'log') { spr('log', o.x, Math.abs(Math.sin(time * 7)) * .04, o.z, 1.95); } else spr('ram', o.x + Math.sin(now / 60) * .02, 0, o.z, 1.05); }
     else if (t === 4) { const f = army.fight ? 'kna' + Math.floor(now / 100 + o.ph * 3) % 3 : run ? 'knr' + Math.floor(now / 1000 * FR + o.ph * 6) % 6 : phase === 'boss' ? 'kna' + Math.floor(now / 160 + o.ph * 3) % 3 : 'knr0'; spr(f, army.x + o.x, run ? Math.abs(Math.sin(now / 90 + o.ph * 6)) * .05 : 0, army.z + o.z, .4 + .6 * o.pop); }
     else if (t === 5) { proj(o.x, .38, o.z); const r = P.k * .2, w = Math.abs(Math.cos(now / 300 + o.z)) * .75 + .25; ctx.fillStyle = '#c98a16'; ctx.beginPath(); ctx.ellipse(P.x, P.y + r * .12, r * w, r, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.ellipse(P.x, P.y, r * w * .92, r * .92, 0, 0, 6.3); ctx.fill(); }
     else if (t === 6) drawBoss(now);
+    else if (t === 8) { const z = army.z + depthOf(army.u.length, GAP) * .8 + (army.fight ? .55 : .3), f = army.fight ? 'kna' + Math.floor(now / 100) % 3 : run ? 'knr' + Math.floor(now / 1000 * FR) % 6 : phase === 'boss' ? 'kna' + Math.floor(now / 160) % 3 : 'knr0'; spr(f, army.x, 0, z, 1.5);
+      proj(army.x, 1.52, z); const k = P.k * .2, x = P.x, y = P.y; ctx.fillStyle = '#ffd34a'; ctx.strokeStyle = '#b8801a'; ctx.lineWidth = Math.max(1, k * .14); ctx.beginPath(); ctx.moveTo(x - k, y); ctx.lineTo(x - k, y - k * .9); ctx.lineTo(x - k * .5, y - k * .45); ctx.lineTo(x, y - k * 1.1); ctx.lineTo(x + k * .5, y - k * .45); ctx.lineTo(x + k, y - k * .9); ctx.lineTo(x + k, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     else if (t === 7) { spr('castle', 0, 0, END + 5, 1.55); proj(0, 0, END + 5); const k = P.k; ctx.fillStyle = phase === 'won' ? '#3a2a30' : '#8a5a38'; const w = k * .62, h = k * 1.05; ctx.beginPath(); ctx.moveTo(P.x - w, P.y); ctx.lineTo(P.x - w, P.y - h * .7); ctx.quadraticCurveTo(P.x - w, P.y - h * 1.15, P.x, P.y - h * 1.15); ctx.quadraticCurveTo(P.x + w, P.y - h * 1.15, P.x + w, P.y - h * .7); ctx.lineTo(P.x + w, P.y); ctx.fill();
       if (phase !== 'won') { ctx.strokeStyle = '#5f3a22'; ctx.lineWidth = Math.max(1, k * .05); ctx.stroke(); ctx.beginPath(); for (let i = -1; i <= 1; i++) { ctx.moveTo(P.x + i * w * .5, P.y); ctx.lineTo(P.x + i * w * .5, P.y - h * .95); } ctx.stroke(); } }
   }
   if (boss && boss.zone && !boss.zone.lit) { const b = boss.zone; quad(b.x - b.w, b.x + b.w, army.z - 2.4, army.z + 2.6, `rgba(240,50,40,${.12 + .2 * Math.min(1, b.t / b.d)})`); }   // and over the army, so it can't be missed
-  ctx.lineCap = 'round'; for (const a of arrows) { proj(a.x, .55, a.z); const x = P.x, y = P.y, k = P.k; proj(a.x, .55, a.z + .55); ctx.strokeStyle = rapid > 0 ? '#f3c9ff' : '#fff8e2'; ctx.lineWidth = Math.max(1.5, k * .055); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(P.x, P.y); ctx.stroke(); }
+  ctx.lineCap = 'round'; for (const a of arrows) { proj(a.x, .55, a.z); const x = P.x, y = P.y, k = P.k; proj(a.x, .55, a.z + .55); ctx.strokeStyle = army.fire ? '#ffb86a' : rapid > 0 ? '#f3c9ff' : '#fff8e2'; ctx.lineWidth = Math.max(1.5, k * .055); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(P.x, P.y); ctx.stroke(); }
   for (const p of puffs) { proj(p.x, p.y, p.z); ctx.globalAlpha = Math.min(1, p.life * 2.4); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(P.x, P.y, P.k * .07, 0, 6.3); ctx.fill(); } ctx.globalAlpha = 1;
   // the haze far up the road
   const hz = ctx.createLinearGradient(0, 0, 0, H * .3); hz.addColorStop(0, `rgba(${T.haze},.95)`); hz.addColorStop(1, `rgba(${T.haze},0)`); ctx.fillStyle = hz; ctx.fillRect(0, 0, W, H * .3);
@@ -656,9 +684,9 @@ function shop(on) { if (on !== undefined) $('shop').classList.toggle('show', on)
   $('shop').querySelectorAll('button').forEach(b => b.onclick = () => { const k = b.dataset.k, c = cost(k); audio(); if (c > S.gold) return SND.no(); S.gold -= c; S.up[k] = lv(k) + 1; save(); SND.buy(); if (k === 'men' && phase === 'ready') { army.n = 5 + 2 * lv('men'); fill(army.u, shown(army.n)); } shop(); hud(); }); }
 let tipT = 0; function tip(s) { if (s) $('tip').textContent = s; $('tip').classList.toggle('show', !!s); clearTimeout(tipT); if (s && phase !== 'ready') tipT = setTimeout(() => $('tip').classList.remove('show'), 3200); }
 function hud() { $('lvl').textContent = level; $('gold').textContent = S.gold; $('best').textContent = S.best; $('prog').style.width = clamp((army ? army.z : 0) / END, 0, 1) * 100 + '%'; }
-function endCard(title, words, stats, btn, act) { $('overT').textContent = title; $('oWords').textContent = words; $('oWords').hidden = false; $('oStats').innerHTML = stats; $('again').textContent = btn; $('again').onclick = () => { audio(); $('ovOver').classList.remove('show'); act(); }; $('ovOver').classList.add('show'); }
-function winCard() { const left = Math.round(army.n), g = gold(14 + 4 * level + Math.pow(left, .85) + taken * (1 + level * .15) + (boss ? 30 + level * 4 : 0)); S.gold += g; S.level = level + 1; save(); hud();
-  endCard(boss ? 'Dragon beaten!' : 'Castle taken!', boss ? 'The dragon has flown home to sulk.' : 'Your knights have crashed the gates.', `<div>Knights left<b>${left}</b></div><div>Gold won<b>+${g}</b></div>`, `On to level ${level + 1}`, () => startLevel(level + 1)); }
+function endCard(title, words, stats, btn, act, redo) { $('redo').hidden = !redo; $('redo').onclick = () => { audio(); $('ovOver').classList.remove('show'); startLevel(level); }; $('overT').textContent = title; $('oWords').textContent = words; $('oWords').hidden = false; $('oStats').innerHTML = stats; $('again').textContent = btn; $('again').onclick = () => { audio(); $('ovOver').classList.remove('show'); act(); }; $('ovOver').classList.add('show'); }
+function winCard() { const left = Math.round(army.n), st = left >= fair * .6 ? 3 : left >= fair * .25 ? 2 : 1, g = gold((1 + .25 * (st - 1)) * (14 + 4 * level + Math.pow(left, .85) + taken * (1 + level * .15) + (boss ? 30 + level * 4 : 0))); S.gold += g; S.level = Math.max(S.level, level + 1); S.stars[level] = Math.max(S.stars[level] || 0, st); save(); hud();
+  endCard(boss ? 'Dragon beaten!' : 'Castle taken!', st < 3 ? `Finish with ${Math.ceil(fair * .6)} knights for three stars.` : boss ? 'The dragon has flown home to sulk.' : 'Your knights have crashed the gates.', `<div>Stars<b class="st">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</b></div><div>Knights left<b>${left}</b></div><div>Gold won<b>+${g}</b></div>`, `On to level ${level + 1}`, () => startLevel(level + 1), true); }
 function loseCard() { const g = gold((8 + 2.5 * level) * clamp(army.z / END, .2, 1) + taken * (1 + level * .15)); S.gold += g; over = true; save(); hud();
   endCard('Your army has fallen', 'Spend your gold on upgrades and try the road again.', `<div>Got to<b>${Math.round(clamp(army.z / END, 0, 1) * 100)}%</b></div><div>Gold won<b>+${g}</b></div>`, 'Try again', () => startLevel(level)); }
 
