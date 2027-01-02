@@ -439,10 +439,14 @@ function freePeg() {   // the empty peg nearest the crank that touches exactly o
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { if (at(c, r)) continue; const n = NB.map(([dc, dr]) => at(c + dc, r + dr)).filter(Boolean); if (n.length !== 1 || !n[0].speed) continue; const d = Math.abs(c - k.c) + Math.abs(r - k.r) + r * .01; if (d < bd) { bd = d; best = [c, r]; } }
   return best;
 }
+// when every peg left would close a ring, take the one that jams the fewest gears, so the new gear can still be merged or moved
+function anyPeg() { let best = null, bd = 1e9; const k = gears.find(g => g.type === 'crank');
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { if (at(c, r)) continue; const t = { c, r, type: 'sword', L: 1 }; gears.push(t); findRings(); const d = gears.filter(g => g.jam).length * 100 + Math.abs(c - k.c) + Math.abs(r - k.r); gears.pop(); if (d < bd) { bd = d; best = [c, r]; } }
+  findRings(); return best; }
 function addGear(type) {
-  const p = freePeg(); if (p) { gears.push({ c: p[0], r: p[1], type, L: 1, ang: Math.random() * 6, acc: .5, speed: 0, buff: 1, pop: 0 }); drive(); SND.place(); return true; }
-  const m = gears.find(g => g.type === type && g.L < maxL(type)); if (m) { m.L++; m.pop = 0; drive(); SND.merge(); tip(`No free peg that wouldn't close a ring: joined another ${GEAR[type].name}`); return true; }
-  cogs += 5; tip('No free peg that wouldn\'t close a ring: sold for 5 cogs'); SND.coin(); return false;
+  let p = freePeg(); const forced = !p; if (forced) p = anyPeg(); if (p) { gears.push({ c: p[0], r: p[1], type, L: 1, ang: Math.random() * 6, acc: .5, speed: 0, buff: 1, pop: 0 }); drive(); SND.place(); if (forced) tip(gears.some(g => g.jam) ? 'No peg was free without closing a ring: merge this gear or move it to unjam' : 'Placed on the last free peg'); return true; }
+  const m = gears.find(g => g.type === type && g.L < maxL(type)); if (m) { m.L++; m.pop = 0; drive(); SND.merge(); tip(`The board is full: joined another ${GEAR[type].name}`); return true; }
+  cogs += 5; tip('The board is full: sold for 5 cogs'); SND.coin(); return false;
 }
 
 /* ---------- the keep: waves without end, and the gears stay ---------- */
