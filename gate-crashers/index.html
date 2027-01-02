@@ -704,6 +704,10 @@ function tick(dt) { if (!over || phase === 'lost') update(dt); const k = 1 - Mat
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!document.hidden && !BB.asking && !paused()) tick(dt); draw(now); if (now - hudAt > 150) { hudAt = now; hud(); } requestAnimationFrame(frame); }
 
 /* ---------- theme, sound button, help ---------- */
+// size the page to the screen you can actually see (a phone's address bar changes it), and check again as things settle
+const fitApp = () => { const vv = window.visualViewport, h = Math.round(vv ? vv.height : innerHeight) || innerHeight; document.documentElement.style.setProperty('--app-h', h + 'px'); };
+fitApp(); addEventListener('resize', fitApp); if (window.visualViewport) visualViewport.addEventListener('resize', fitApp);
+addEventListener('orientationchange', () => setTimeout(fitApp, 250)); addEventListener('pageshow', fitApp); [100, 500, 1500].forEach(t => setTimeout(fitApp, t));
 const sysDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 const isDark = () => BB.theme ? BB.theme === 'dark' : !!(sysDark && sysDark.matches);
 function applyTheme() {
