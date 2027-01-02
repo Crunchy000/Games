@@ -216,11 +216,11 @@ html, body { overscroll-behavior:none; }
       <button class="ib pk-home" id="bSound" aria-label="Sound"></button>
     </div>
   </header>
-  <div class="info"><div><small>Wave</small><span id="wave">1</span></div><div><small>Best</small><span id="best">0</span></div><div class="sp"><small>Cogs</small><span id="cogs">0</span></div></div>
+  <div class="info"><div><small>Wave</small><span id="wave">1</span></div><div><small>Best</small><span id="best">0</span></div><div><small>Power</small><span id="pow">0/6</span></div><div class="sp"><small>Cogs</small><span id="cogs">0</span></div></div>
   <div id="stage">
     <canvas id="c"></canvas>
     <div class="shop" id="shop"></div>
-    <div class="foot"><button class="btn pk-btn pk-alt alt" id="bBuy" hidden>New gear</button><button class="btn pk-btn pk-alt alt" id="bCrank" hidden>Crank +25%</button><button class="btn pk-btn" id="bGo" hidden>Start wave 1</button></div>
+    <div class="foot"><button class="btn pk-btn pk-alt alt" id="bBuy" hidden>New gear</button><button class="btn pk-btn pk-alt alt" id="bCrank" hidden>Power +3</button><button class="btn pk-btn" id="bGo" hidden>Start wave 1</button></div>
     <div class="note" id="tip" role="status" aria-live="polite"></div>
   </div>
   <div style="flex:none;height:calc(8px + env(safe-area-inset-bottom))"></div>
@@ -232,9 +232,10 @@ html, body { overscroll-behavior:none; }
   <h2>Clockwork Keep</h2>
   <div class="pk-steps">
     <section class="pk-step"><div class=pk-step-art>⚙️</div><h3>Gears make your army</h3><p>The yellow <b>crank</b> turns every gear joined to it. A turning <b>troop gear</b> sends soldiers out through the three gates in turn.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🃏</div><h3>Choose a gear</h3><p>Before each wave, <b>pick one of three gears</b>. It lands on the board next to a turning gear. Cogs from fallen enemies buy extra gears, or speed up the crank by a quarter each time.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🃏</div><h3>Choose a gear</h3><p>Before each wave, <b>pick one of three gears</b>. It lands on the board next to a turning gear. Cogs from fallen enemies buy extra gears and more crank power.</p></section>
     <section class="pk-step"><div class=pk-step-art>👆</div><h3>Arrange the board</h3><p><b>Drag</b> gears to move or swap them, even mid-battle. A gear must touch a turning one, or it goes grey and stops.</p></section>
     <section class="pk-step"><div class=pk-step-art>✨</div><h3>Make them better</h3><p>Drop a gear on its <b>twin</b> to merge them into a stronger one, up to level 5. A <b>Spinner</b> makes the gears after it turn ×2, and a <b>Forge</b> strengthens troops made beside it.</p></section>
+    <section class="pk-step"><div class=pk-step-art>💪</div><h3>Mind the crank's power</h3><p>Every troop gear takes <b>power</b> to turn, and more the faster it spins. Ask for more than the crank has and <b>everything slows down</b>. A merged gear is stronger for the same power, and cogs buy the crank more.</p></section>
     <section class="pk-step"><div class=pk-step-art>⛔</div><h3>No rings</h3><p>Gears that join up in a <b>closed ring</b> jam, and nothing past them turns. Keep your gears branching out from the crank like a tree.</p></section>
     <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Hold the wall</h3><p>The waves never end and <b>your gears stay</b>. Brutes lead every fifth wave and a dragon every tenth. If the wall falls, you keep your gears and fight that wave again.</p></section>
   </div>
@@ -389,10 +390,10 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // rate: what a gear makes each second at the crank's own speed. Troop gears send soldiers out of the gate above them
 const GEAR = {
   crank:    { name: 'Crank', col: ['#f6c93c', '#d99a1c'], desc: 'Turns everything joined to it' },
-  sword:    { name: 'Swordsmen', col: ['#9db4f2', '#5f7fd6'], unit: 'sw', rate: .2, desc: 'Sturdy fighters who hold the line' },
-  archer:   { name: 'Archers', col: ['#9fdc9a', '#58b064'], unit: 'ar', rate: .15, desc: 'Shoot from behind the fighters' },
-  wizard:   { name: 'Wizards', col: ['#cfa6f2', '#9a62d0'], unit: 'wz', rate: .1, desc: 'Magic that bursts among the enemy' },
-  catapult: { name: 'Catapult', col: ['#f2b98a', '#d5844a'], rate: .13, desc: 'Lobs boulders from the wall' },
+  sword:    { name: 'Swordsmen', col: ['#9db4f2', '#5f7fd6'], unit: 'sw', rate: .2, work: 1, desc: 'Sturdy fighters who hold the line' },
+  archer:   { name: 'Archers', col: ['#9fdc9a', '#58b064'], unit: 'ar', rate: .15, work: 1, desc: 'Shoot from behind the fighters' },
+  wizard:   { name: 'Wizards', col: ['#cfa6f2', '#9a62d0'], unit: 'wz', rate: .1, work: 1.5, desc: 'Magic that bursts among the enemy' },
+  catapult: { name: 'Catapult', col: ['#f2b98a', '#d5844a'], rate: .13, work: 1.5, desc: 'Lobs boulders from the wall' },
     spin:     { name: 'Spinner', col: ['#8fd0f5', '#3f9bd6'], mult: [2, 3, 4, 5, 6], desc: 'Gears after it turn twice as fast' },
   forge:    { name: 'Forge', col: ['#f59a8a', '#cc5040'], buff: [1.4, 1.8, 2.2, 2.6, 3], desc: 'Troops made beside it are stronger' },
 };
@@ -403,7 +404,7 @@ const UNIT = {   // at level 1; each gear level is 1.7 times as strong
 };
 const FOE = {
   zo: { hp: 26, dmg: 6, v: .55, cogs: 1 }, ra: { hp: 18, dmg: 7, v: .95, cogs: 1 }, ro: { hp: 70, dmg: 9, v: .42, cogs: 2, arm: .5 },
-  br: { hp: 210, dmg: 22, v: .34, cogs: 8, big: 1.25 }, dr: { hp: 900, dmg: 40, v: .22, cogs: 20, fly: true },
+  br: { hp: 210, dmg: 22, v: .34, cogs: 8, big: 1.25 }, dr: { hp: 600, dmg: 40, v: .22, cogs: 20, fly: true },
 };
 const COLS = 5, ROWS = 4, POP = 32, FW = 10, WALL = 300;   // the board, the most troops out at once, the field's width in strides, the wall's health
 let gears = [], units = [], foes = [], shots = [], puffs = [], pops = [];
@@ -411,6 +412,7 @@ let crankL = 0, crankCost = 15, wave = 0, phase = 'build', wall = 300, wallMax =
 const at = (c, r) => gears.find(g => g.c === c && g.r === r), inBoard = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS;
 const NB = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // the crank turns its neighbours, they turn theirs, and a spinner speeds up whatever it drives
+let load = 0, strain = 1; const crankPower = () => 6 + 3 * crankL;
 const outOf = (g, sp) => sp * (g.type === 'spin' ? GEAR.spin.mult[g.L - 1] : 1);
 // gears that join up in a closed ring can't turn: each would be pushed two ways at once. Walk out from the crank, noting for
 // each gear the earliest gear its branch can get back to by another way. If a branch can get back to where it was reached
@@ -425,12 +427,16 @@ function findRings() {
 // how fast every gear turns. With no rings there is one way from the crank to each gear: it hands its speed along, and a
 // spinner hands on its speed times its number
 function solve() {
-  const sp = new Map(), k = gears.find(g => g.type === 'crank'); if (!k || k.jam) return sp; sp.set(k, 1 + .25 * crankL);
+  const sp = new Map(), k = gears.find(g => g.type === 'crank'); if (!k || k.jam) return sp; sp.set(k, 1);
   (function walk(g) { const out = outOf(g, sp.get(g)); for (const [dc, dr] of NB) { const n = at(g.c + dc, g.r + dr); if (!n || n.jam || sp.has(n)) continue; sp.set(n, out); walk(n); } })(k);
   return sp;
 }
 function drive() {
-  findRings(); const sp = solve(); for (const g of gears) { g.speed = sp.get(g) || 0; g.power = g.speed; }
+  findRings(); const sp = solve(); for (const g of gears) g.speed = sp.get(g) || 0;
+  // every weapon gear takes work to turn, and the faster it turns the more it takes. If they ask for more than the crank
+  // can give, the whole train slows until they don't
+  load = 0; for (const g of gears) load += (GEAR[g.type].work || 0) * g.speed; strain = Math.min(1, crankPower() / (load || 1));
+  for (const g of gears) { g.speed *= strain; g.power = g.speed; }
   for (const g of gears) { g.buff = 1; for (const [dc, dr] of NB) { const n = at(g.c + dc, g.r + dr); if (n && n.type === 'forge') g.buff = Math.max(g.buff, GEAR.forge.buff[n.L - 1]); } }
 }
 const maxL = t => t === 'crank' ? 1 : 5;
@@ -460,8 +466,8 @@ function newKeep() {
 const snap = () => { S.run = { wave, wall: Math.round(wall), cogs, rerollCost, buyCost, crankL, crankCost, slain, gears: gears.map(g => [g.c, g.r, g.type, g.L]) }; S.best = Math.max(S.best, wave); save(); };
 function restore() { const r = S.run; wave = r.wave; wallMax = WALL; wall = Math.max(WALL * .5, r.wall); cogs = r.cogs; rerollCost = r.rerollCost; buyCost = r.buyCost; crankL = r.crankL; crankCost = r.crankCost; slain = r.slain || 0;
   gears = r.gears.filter(g => GEAR[g[2]]).map(g => mk(g[0], g[1], g[2], g[3])); phase = 'build'; over = false; picksLeft = 0; clearField(); drive(); layout(); hud(); ui(); }
-// enemies grow about a seventh tougher every wave; brutes lead every fifth wave and a dragon every tenth
-const hpMul = () => 1.7 * Math.pow(1.14, wave - 1), boss = w => w % 10 === 0 ? 'dr' : w % 5 === 0 ? 'br' : '';
+// enemies grow about a ninth tougher every wave; brutes lead every fifth wave and a dragon every tenth
+const hpMul = () => 1.7 * Math.pow(1.11, wave - 1), boss = w => w % 10 === 0 ? 'dr' : w % 5 === 0 ? 'br' : '';
 function makeWave() {
   let b = Math.min(64, 3 + 4 * wave + .3 * wave * wave) * (wave === 1 ? .65 : 1); const q = [], types = ['zo']; if (wave > 3) types.push('ra'); if (wave > 6) types.push('ro');
   const worth = { zo: 1, ra: 1.1, ro: 2.6 }; while (b > 0) { const t = types[Math.floor(Math.random() * types.length)]; q.push(t); b -= worth[t]; }
@@ -486,12 +492,12 @@ function showCards() {
   $('pick').querySelectorAll('button').forEach((b, i) => { const c = b.firstChild.getContext('2d'); c.translate(66, 66); drawGear(c, { type: cards[i], L: 1, ang: .2, speed: 1, buff: 1 }, 54, true); b.onclick = () => { audio(); choose(i); }; });
   $('reroll').textContent = `Three different gears · ${rerollCost} cogs`; $('reroll').disabled = cogs < rerollCost; $('ovPick').classList.add('show'); ui();
 }
-function choose(i) { addGear(cards[i]); picksLeft--; $('ovPick').classList.remove('show'); hud(); ui(); if (phase === 'build' && wave > 0) snap(); if (!$('tip').classList.contains('show')) tip(wave === 0 ? 'Drag gears to move them. Every gear must touch a turning one' : ''); }
+function choose(i) { addGear(cards[i]); if (strain < 1 && !gears.some(g => g.jam) && !$('tip').classList.contains('show')) tip(`The crank is straining: everything turns at ${Math.round(strain * 100)}%. Merge gears or buy more power`); picksLeft--; $('ovPick').classList.remove('show'); hud(); ui(); if (phase === 'build' && wave > 0) snap(); if (!$('tip').classList.contains('show')) tip(wave === 0 ? 'Drag gears to move them. Every gear must touch a turning one' : ''); }
 $('reroll').onclick = () => { if (cogs < rerollCost) return SND.no(); cogs -= rerollCost; rerollCost += 2; SND.coin(); deal(); showCards(); hud(); };
 $('bBuy').onclick = () => { audio(); if (phase !== 'build' || cogs < buyCost) return SND.no(); cogs -= buyCost; buyCost = Math.round(buyCost * 1.7); SND.coin(); hud(); offer(); };
 $('bGo').onclick = () => { audio(); startWave(); };
-$('bCrank').onclick = () => { audio(); if (phase !== 'build' || cogs < crankCost) return SND.no(); cogs -= crankCost; crankCost = Math.round(crankCost * 1.6); crankL++; drive(); SND.merge(); tip(`The crank now turns ×${+(1 + .25 * crankL).toFixed(2)}`); hud(); ui(); if (wave > 0) snap(); };
-function ui() { const b = phase === 'build' && !over; for (const k of ['bGo', 'bBuy', 'bCrank']) $(k).hidden = !b; $('bGo').textContent = `Start wave ${wave + 1}`; $('bBuy').innerHTML = `New gear<small>${buyCost} cogs</small>`; $('bBuy').disabled = cogs < buyCost; $('bCrank').innerHTML = `Crank +25%<small>${crankCost} cogs</small>`; $('bCrank').disabled = cogs < crankCost; }
+$('bCrank').onclick = () => { audio(); if (phase !== 'build' || cogs < crankCost) return SND.no(); cogs -= crankCost; crankCost = Math.round(crankCost * 1.6); crankL++; drive(); SND.merge(); tip(`The crank now has ${crankPower()} power`); hud(); ui(); if (wave > 0) snap(); };
+function ui() { const b = phase === 'build' && !over; for (const k of ['bGo', 'bBuy', 'bCrank']) $(k).hidden = !b; $('bGo').textContent = `Start wave ${wave + 1}`; $('bBuy').innerHTML = `New gear<small>${buyCost} cogs</small>`; $('bBuy').disabled = cogs < buyCost; $('bCrank').innerHTML = `Power +3<small>${crankCost} cogs</small>`; $('bCrank').disabled = cogs < crankCost; }
 
 /* ---------- the battle ---------- */
 // the field is FW strides wide; y runs from 0 at the tree line down to FH at the wall
@@ -633,20 +639,20 @@ const SND = {
 
 /* ---------- the shop, the cards and the bar along the top ---------- */
 let tipT = 0; function tip(s) { if (s) $('tip').textContent = s; $('tip').classList.toggle('show', !!s); clearTimeout(tipT); if (s) tipT = setTimeout(() => $('tip').classList.remove('show'), 4200); }
-function hud() { $('wave').textContent = Math.max(1, wave); $('best').textContent = S.best; $('cogs').textContent = cogs; }
+function hud() { const x = +load.toFixed(1); $('pow').textContent = `${x}/${crankPower()}`; $('pow').style.color = strain < 1 ? '#d9503c' : ''; $('wave').textContent = Math.max(1, wave); $('best').textContent = S.best; $('cogs').textContent = cogs; }
 function endCard(title, words, stats, btn, act) { $('overT').textContent = title; $('oWords').textContent = words; $('oWords').hidden = false; $('oStats').innerHTML = stats; $('again').textContent = btn; $('redo').hidden = false; $('redo').textContent = 'Start a new keep from wave 1'; $('redo').onclick = () => { audio(); $('ovOver').classList.remove('show'); newKeep(); }; $('again').onclick = () => { audio(); $('ovOver').classList.remove('show'); act(); }; $('ovOver').classList.add('show'); }
 
 /* ---------- moving gears about ---------- */
 let drag = null; const spot = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, pegAt = (x, y) => [Math.round((x - bx) / cell), Math.round((y - by) / cell)];
 cv.addEventListener('pointerdown', e => { audio(); if (over) return; const [x, y] = spot(e), [c, r] = pegAt(x, y), g = inBoard(c, r) && at(c, r); if (!g) return; if (g.type === 'crank') return tip('The crank stays put: build around it'); drag = { g, id: e.pointerId, x, y, x0: x, y0: y, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
 cv.addEventListener('pointermove', e => { if (!drag || drag.id !== e.pointerId) return; [drag.x, drag.y] = spot(e); if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) > 8) drag.moved = true; });
-const drop = e => { if (!drag || drag.id !== e.pointerId) return; const d = drag, g = d.g; drag = null; if (e.type !== 'pointerup') return; if (!d.moved) return tip(`${GEAR[g.type].name}${g.L > 1 ? ' level ' + g.L : ''}: ${GEAR[g.type].desc.toLowerCase()}`);
+const drop = e => { if (!drag || drag.id !== e.pointerId) return; const d = drag, g = d.g; drag = null; if (e.type !== 'pointerup') return; if (!d.moved) return tip(`${GEAR[g.type].name}${g.L > 1 ? ' level ' + g.L : ''}: ${GEAR[g.type].desc.toLowerCase()}${GEAR[g.type].work ? `. Takes ${GEAR[g.type].work} power at ×1` : ''}`);
   const [c, r] = pegAt(d.x, d.y); if (!inBoard(c, r) || (c === g.c && r === g.r)) return; const o = at(c, r);
   if (!o) { g.c = c; g.r = r; SND.place(); }
   else if (o.type === 'crank') return SND.no();
   else if (o.type === g.type && o.L === g.L && g.L < maxL(g.type)) { o.L++; o.pop = 0; o.acc = Math.max(o.acc, g.acc); gears.splice(gears.indexOf(g), 1); SND.merge(); tip(`${GEAR[o.type].name} level ${o.L}!`); }
   else { o.c = g.c; o.r = g.r; g.c = c; g.r = r; SND.place(); }
-  if (phase === 'build' && wave > 0) snap(); drive(); if (gears.some(q => q.jam)) { tip('Gears in a closed ring jam: move one out to break the ring'); SND.no(); } else if (gears.some(q => !q.speed)) tip('A grey gear is not turning: move it next to one that is'); };
+  if (phase === 'build' && wave > 0) snap(); drive(); if (gears.some(q => q.jam)) { tip('Gears in a closed ring jam: move one out to break the ring'); SND.no(); } else if (gears.some(q => !q.speed)) tip('A grey gear is not turning: move it next to one that is'); else if (strain < 1) tip(`The crank is straining: everything turns at ${Math.round(strain * 100)}%. Merge gears or buy more power`); };
 cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
 BB.leaveRisk = () => phase === 'fight';
 
@@ -686,7 +692,7 @@ applyTheme(); renderSound();
 addEventListener('resize', layout); if (window.ResizeObserver) new ResizeObserver(layout).observe($('stage'));
 Promise.all(loading).then(() => { layout(); if (S.run && S.run.gears) { restore(); tip(gears.some(g => g.jam) ? 'New rule: gears in a closed ring jam. Move one out to break the ring' : `Welcome back: wave ${wave + 1} is next`); } else newKeep(); requestAnimationFrame(frame); });
 if (!S.seenHelp) $('ovHelp').classList.add('show');
-if (/[?&]debug\b/.test(location.search)) window.__ck = { get gears() { return gears; }, get units() { return units; }, get foes() { return foes; }, get phase() { return phase; }, get wave() { return wave; }, get wall() { return wall; }, get cogs() { return cogs; }, set cogs(v) { cogs = v; }, get over() { return over; }, get crankL() { return crankL; }, newKeep, restore, snap, get cards() { return cards; }, get S() { return S; }, get queue() { return queue; }, startWave, choose, tick, addGear, drive, at, GEAR, peg: (c, r) => { const q = cv.getBoundingClientRect(); return { x: q.left + bx + c * cell, y: q.top + by + r * cell }; } };
+if (/[?&]debug\b/.test(location.search)) window.__ck = { get gears() { return gears; }, get units() { return units; }, get foes() { return foes; }, get phase() { return phase; }, get wave() { return wave; }, get wall() { return wall; }, get cogs() { return cogs; }, set cogs(v) { cogs = v; }, get over() { return over; }, get crankL() { return crankL; }, get load() { return load; }, get strain() { return strain; }, crankPower, newKeep, restore, snap, get cards() { return cards; }, get S() { return S; }, get queue() { return queue; }, startWave, choose, tick, addGear, drive, at, GEAR, peg: (c, r) => { const q = cv.getBoundingClientRect(); return { x: q.left + bx + c * cell, y: q.top + by + r * cell }; } };
 })();
 </script>
 <script id="pub-kit-says">
