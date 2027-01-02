@@ -29,7 +29,7 @@
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || swap) return; swap = true; if (Date.now() - t0 < 10000) location.reload(); });
 }</script>
 <title>Clockwork Keep</title>
-<meta name="description" content="Clockwork Keep: join gears to a crank so they turn out swordsmen, archers and wizards, choose a new gear after every wave, and hold the gatehouse wall. Free to play, works offline, no ads or tracking. From The Bear &amp; Bean Games.">
+<meta name="description" content="Clockwork Keep: join gears to a crank so they turn out swordsmen, archers and wizards, choose a new gear after every wave, and hold the gatehouse wall for as many waves as you can. Free to play, works offline, no ads or tracking. From The Bear &amp; Bean Games.">
 <link rel="canonical" href="https://www.bearandbean.uk/clockwork-keep/">
 <style>
   :root { --bg:#e9f0df; --ink:#2e3326; --muted:#7a8470; --panel:#dde4cc; --card:#fbfcf5; --accent:#c4552e; }
@@ -72,8 +72,12 @@
   .prog i { display:block; height:100%; width:0; border-radius:6px; background:var(--accent); }
   .shop { position:absolute; left:8px; right:8px; top:8px; display:none; grid-template-columns:repeat(4, 1fr); gap:5px; z-index:2; }
   .foot { position:absolute; left:8px; right:8px; bottom:8px; display:flex; gap:8px; z-index:2; }
-  .foot .btn { flex:1 1 0; padding:12px 6px; white-space:nowrap; }
-  .foot .alt { flex:0 1 44%; font-size:.85rem; }
+  .foot { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap:6px; }
+  .foot .btn { display:block !important; flex:1 1 0; min-width:0; padding:6px 2px !important; min-height:48px; white-space:nowrap; line-height:1.15; text-align:center; }
+  .foot .alt { font-size:.78rem; }
+  .foot #bGo { font-size:.88rem; }
+  @media (max-width:390px) { .foot .alt { font-size:.72rem; } }
+  .foot .alt small { display:block; font-size:.7rem; font-weight:700; opacity:.8; }
   .foot .btn:disabled { opacity:.5 !important; }
   .foot [hidden] { display:none; }
   .picks { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:12px 0 4px; }
@@ -212,11 +216,11 @@ html, body { overscroll-behavior:none; }
       <button class="ib pk-home" id="bSound" aria-label="Sound"></button>
     </div>
   </header>
-  <div class="info"><div><small>Level</small><span id="lvl">1</span></div><div><small>Wave</small><span id="wave">1/6</span></div><div class="sp"><small>Cogs</small><span id="cogs">0</span></div><div><small>Gold</small><span id="gold">0</span></div></div>
+  <div class="info"><div><small>Wave</small><span id="wave">1</span></div><div><small>Best</small><span id="best">0</span></div><div class="sp"><small>Cogs</small><span id="cogs">0</span></div></div>
   <div id="stage">
     <canvas id="c"></canvas>
     <div class="shop" id="shop"></div>
-    <div class="foot"><button class="btn pk-btn pk-alt alt" id="bBuy" hidden>New gear</button><button class="btn pk-btn" id="bGo" hidden>Start wave 1</button></div>
+    <div class="foot"><button class="btn pk-btn pk-alt alt" id="bBuy" hidden>New gear</button><button class="btn pk-btn pk-alt alt" id="bCrank" hidden>Crank +25%</button><button class="btn pk-btn" id="bGo" hidden>Start wave 1</button></div>
     <div class="note" id="tip" role="status" aria-live="polite"></div>
   </div>
   <div style="flex:none;height:calc(8px + env(safe-area-inset-bottom))"></div>
@@ -228,11 +232,11 @@ html, body { overscroll-behavior:none; }
   <h2>Clockwork Keep</h2>
   <div class="pk-steps">
     <section class="pk-step"><div class=pk-step-art>⚙️</div><h3>Gears make your army</h3><p>The yellow <b>crank</b> turns every gear joined to it. A turning <b>troop gear</b> sends soldiers out through the gate above it.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🃏</div><h3>Choose a gear</h3><p>Before each wave, <b>pick one of three gears</b>. It lands on the board next to a turning gear. Cogs from fallen enemies buy extra gears.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🃏</div><h3>Choose a gear</h3><p>Before each wave, <b>pick one of three gears</b>. It lands on the board next to a turning gear. Cogs from fallen enemies buy extra gears, or speed up the crank by a quarter each time.</p></section>
     <section class="pk-step"><div class=pk-step-art>👆</div><h3>Arrange the board</h3><p><b>Drag</b> gears to move or swap them, even mid-battle. A gear must touch a turning one, or it goes grey and stops.</p></section>
-    <section class="pk-step"><div class=pk-step-art>✨</div><h3>Make them better</h3><p>Drop a gear on its <b>twin</b> to merge them into a stronger one; two plain Cogs make a Spinner. A <b>Spinner</b> speeds up the gears after it, and a <b>Forge</b> strengthens troops made beside it.</p></section>
+    <section class="pk-step"><div class=pk-step-art>✨</div><h3>Make them better</h3><p>Drop a gear on its <b>twin</b> to merge them into a stronger one, up to level 5. A <b>Spinner</b> makes the gears after it turn ×2, and a <b>Forge</b> strengthens troops made beside it.</p></section>
     <section class="pk-step"><div class=pk-step-art>🔁</div><h3>Two drivers, twice the troops</h3><p>A troop gear is set off by <b>every turning gear that touches it</b>. Put turning gears on two sides and it works twice as often; the number under it shows how many it makes each second.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Hold the wall</h3><p>Beat <b>six waves</b> before the wall falls to win gold for lasting upgrades. The last wave brings brutes, and every fifth level a dragon.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Hold the wall</h3><p>The waves never end and <b>your gears stay</b>. Brutes lead every fifth wave and a dragon every tenth. If the wall falls, you keep your gears and fight that wave again.</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
   <div class="row2"><button class="btn pk-btn" data-close>Let's play</button></div>
@@ -247,7 +251,7 @@ html, body { overscroll-behavior:none; }
 <div class="ov" id="ovOver"><div class="card pk-card">
   <h2 id="overT">The castle fell!</h2><p id="oWords" hidden></p>
   <div class="stats" id="oStats"></div>
-  <div class="pk-says" data-lines='["I like watching them go round.", "More gears, Bear! More gears!", "Put a Spinner before the busy ones.", "Two of the same make a better one."]'><img src="../icons/bean.png?v=2ef68eca" alt=""><div><b>Bean</b><span></span></div></div>
+  <div class="pk-says" data-lines='["I like watching them go round.", "More gears, Bear! More gears!", "Put a Spinner before the busy ones.", "Two of the same make a better one.", "Try moving the gears about, Bear."]'><img src="../icons/bean.png?v=2ef68eca" alt=""><div><b>Bean</b><span></span></div></div>
   <div class="row2"><button class="btn pk-btn" id="again">Play again</button></div>
   <button class="link" id="redo">Play this level again</button>
 </div></div>
@@ -376,17 +380,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Mat
 
 /* ---------- saved progress ---------- */
 const KEY = 'clockworkkeep';
-let S = { v: 1, level: 1, gold: 0, up: {}, seenHelp: false, muted: false };
-try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.v === 1) S = Object.assign(S, d); } catch (e) {}
+let S = { v: 2, best: 0, run: null, seenHelp: false, muted: false };
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.v === 2) S = Object.assign(S, d); else if (d) { S.seenHelp = !!d.seenHelp; S.muted = !!d.muted; } } catch (e) {}
 if (BB.muted === null) BB.muted = S.muted; else S.muted = BB.muted;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const UP = {
-  wall:   { name: 'Walls',  icon: '🧱', say: l => `${300 + 60 * l} health` },
-  crank:  { name: 'Crank',  icon: '⚙️', say: l => `Turns +${8 * l}%` },
-  muster: { name: 'Muster', icon: '⚔️', say: l => `Troops +${10 * l}%` },
-  chest:  { name: 'Chest',  icon: '💰', say: l => `Start +${4 * l} cogs` },
-};
-const lv = k => S.up[k] || 0, cost = k => Math.round(25 * Math.pow(1.3, lv(k)) / 5) * 5;
 
 /* ---------- the gears ---------- */
 // rate: what a gear makes each second at the crank's own speed. Troop gears send soldiers out of the gate above them
@@ -396,9 +393,8 @@ const GEAR = {
   archer:   { name: 'Archers', col: ['#9fdc9a', '#58b064'], unit: 'ar', rate: .15, desc: 'Shoot from behind the fighters' },
   wizard:   { name: 'Wizards', col: ['#cfa6f2', '#9a62d0'], unit: 'wz', rate: .1, desc: 'Magic that bursts among the enemy' },
   catapult: { name: 'Catapult', col: ['#f2b98a', '#d5844a'], rate: .13, desc: 'Lobs boulders from the wall' },
-  cog:      { name: 'Cog', col: ['#d9d3c8', '#a9a194'], desc: 'Passes the turn along. Two merge into a Spinner', flat: true },
-  spin:     { name: 'Spinner', col: ['#8fd0f5', '#3f9bd6'], mult: [1.5, 2, 2.5], desc: 'Gears after it turn faster' },
-  forge:    { name: 'Forge', col: ['#f59a8a', '#cc5040'], buff: [1.4, 1.8, 2.2], desc: 'Troops made beside it are stronger' },
+    spin:     { name: 'Spinner', col: ['#8fd0f5', '#3f9bd6'], mult: [2, 3, 4, 5, 6], desc: 'Gears after it turn twice as fast' },
+  forge:    { name: 'Forge', col: ['#f59a8a', '#cc5040'], buff: [1.4, 1.8, 2.2, 2.6, 3], desc: 'Troops made beside it are stronger' },
 };
 const UNIT = {   // at level 1; each gear level is 1.7 times as strong
   sw: { hp: 46, dmg: 8, every: .8, range: .55, v: 1.25 },
@@ -409,9 +405,9 @@ const FOE = {
   zo: { hp: 26, dmg: 6, v: .55, cogs: 1 }, ra: { hp: 18, dmg: 7, v: .95, cogs: 1 }, ro: { hp: 70, dmg: 9, v: .42, cogs: 2, arm: .5 },
   br: { hp: 210, dmg: 22, v: .34, cogs: 8, big: 1.25 }, dr: { hp: 900, dmg: 40, v: .22, cogs: 20, fly: true },
 };
-const COLS = 5, ROWS = 4, WAVES = 6, POP = 32, FW = 10;   // the board, waves a level, the most troops out at once, the field's width in strides
+const COLS = 5, ROWS = 4, POP = 32, FW = 10, WALL = 300;   // the board, the most troops out at once, the field's width in strides, the wall's health
 let gears = [], units = [], foes = [], shots = [], puffs = [], pops = [];
-let level = 1, wave = 0, phase = 'build', wall = 300, wallMax = 300, cogs = 0, queue = [], qT = 0, time = 0, over = false, rerollCost = 3, buyCost = 10, picksLeft = 0, slain = 0;
+let crankL = 0, crankCost = 15, wave = 0, phase = 'build', wall = 300, wallMax = 300, cogs = 0, queue = [], qT = 0, time = 0, over = false, rerollCost = 3, buyCost = 10, picksLeft = 0, slain = 0;
 const at = (c, r) => gears.find(g => g.c === c && g.r === r), inBoard = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS;
 const NB = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // the crank turns its neighbours, they turn theirs, and a spinner speeds up whatever it drives
@@ -420,7 +416,7 @@ const outOf = (g, sp) => sp * (g.type === 'spin' ? GEAR.spin.mult[g.L - 1] : 1);
 // speed to each neighbour, a spinner hands on its speed times its number, and each gear keeps the fastest turn it is offered.
 // A chain never runs back through a gear already in it, so two spinners can't wind each other up for ever
 function solve(skip) {
-  const sp = new Map(), k = gears.find(g => g.type === 'crank'); if (!k) return sp; sp.set(k, 1 + .08 * lv('crank')); const seen = new Set([k]);
+  const sp = new Map(), k = gears.find(g => g.type === 'crank'); if (!k) return sp; sp.set(k, 1 + .25 * crankL); const seen = new Set([k]);
   (function walk(g) { const out = outOf(g, sp.get(g)); for (const [dc, dr] of NB) { const n = at(g.c + dc, g.r + dr); if (!n || n === skip || seen.has(n) || out <= (sp.get(n) || 0) + 1e-9) continue; sp.set(n, out); seen.add(n); walk(n); seen.delete(n); } })(k);
   return sp;
 }
@@ -431,7 +427,7 @@ function drive() {
   for (const g of gears) { if (!GEAR[g.type].rate || !g.speed) continue; const m = solve(g); let p = 0, by = 0; for (const [dc, dr] of NB) { const n = at(g.c + dc, g.r + dr); if (n && m.get(n)) { p += outOf(n, m.get(n)); by++; } } g.power = p; g.by = by; }
   for (const g of gears) { g.buff = 1; for (const [dc, dr] of NB) { const n = at(g.c + dc, g.r + dr); if (n && n.type === 'forge') g.buff = Math.max(g.buff, GEAR.forge.buff[n.L - 1]); } }
 }
-const maxL = t => GEAR[t].flat || t === 'crank' ? 1 : 3;
+const maxL = t => t === 'crank' ? 1 : 5;
 function freePeg() {   // the empty peg nearest the crank that something turning can reach
   let best = null, bd = 1e9; const k = gears.find(g => g.type === 'crank');
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { if (at(c, r)) continue; if (!NB.some(([dc, dr]) => { const n = at(c + dc, r + dr); return n && n.speed > 0; })) continue; const d = Math.abs(c - k.c) + Math.abs(r - k.r) + r * .01; if (d < bd) { bd = d; best = [c, r]; } }
@@ -439,34 +435,37 @@ function freePeg() {   // the empty peg nearest the crank that something turning
 }
 function addGear(type) {
   const p = freePeg(); if (p) { gears.push({ c: p[0], r: p[1], type, L: 1, ang: Math.random() * 6, acc: .5, speed: 0, buff: 1, pop: 0 }); drive(); SND.place(); return true; }
-  const m = gears.find(g => g.type === type && (type === 'cog' || g.L < maxL(type))); if (m) { if (type === 'cog') m.type = 'spin'; else m.L++; m.pop = 0; drive(); SND.merge(); tip(`No room: joined another ${GEAR[type].name}`); return true; }
+  const m = gears.find(g => g.type === type && g.L < maxL(type)); if (m) { m.L++; m.pop = 0; drive(); SND.merge(); tip(`No room: joined another ${GEAR[type].name}`); return true; }
   cogs += 5; tip('No room on the board: sold for 5 cogs'); SND.coin(); return false;
 }
 
-/* ---------- a level ---------- */
-function startLevel(n) {
-  level = n; wave = 0; phase = 'build'; over = false; wallMax = wall = 300 + 60 * lv('wall'); cogs = 4 * lv('chest'); rerollCost = 3; buyCost = 12; slain = 0; time = 0;
-  gears = [{ c: 2, r: 2, type: 'crank', L: 1, ang: 0, acc: 0, speed: 1, buff: 1, pop: 1 }]; units = []; foes = []; shots = []; puffs = []; pops = []; queue = [];
-  drive(); gears.push({ c: 2, r: 1, type: 'sword', L: 1, ang: 0, acc: .6, speed: 0, buff: 1, pop: 1 }); drive(); layout(); hud(); shop(true); picksLeft = 1 + Math.min(3, Math.floor(level / 3)); offer();
+/* ---------- the keep: waves without end, and the gears stay ---------- */
+const mk = (c, r, type, L) => ({ c, r, type, L: L || 1, ang: Math.random() * 6, acc: .5, speed: 0, buff: 1, pop: 1 });
+function clearField() { units = []; foes = []; shots = []; puffs = []; pops = []; queue = []; }
+function newKeep() {
+  wave = 0; phase = 'build'; over = false; wallMax = wall = WALL; cogs = 0; rerollCost = 3; buyCost = 12; crankL = 0; crankCost = 15; slain = 0; time = 0;
+  gears = [mk(2, 2, 'crank'), mk(2, 1, 'sword')]; clearField(); drive(); layout(); S.run = null; save(); hud(); picksLeft = 1; offer();
 }
-const hpMul = () => 2 * (1 + .17 * (level - 1)) * (.8 + .14 * (wave - 1));
+// the keep is written down before every wave, so a lost wave or a closed page starts again from there
+const snap = () => { S.run = { wave, wall: Math.round(wall), cogs, rerollCost, buyCost, crankL, crankCost, slain, gears: gears.map(g => [g.c, g.r, g.type, g.L]) }; S.best = Math.max(S.best, wave); save(); };
+function restore() { const r = S.run; wave = r.wave; wallMax = WALL; wall = Math.max(WALL * .5, r.wall); cogs = r.cogs; rerollCost = r.rerollCost; buyCost = r.buyCost; crankL = r.crankL; crankCost = r.crankCost; slain = r.slain || 0;
+  gears = r.gears.filter(g => GEAR[g[2]]).map(g => mk(g[0], g[1], g[2], g[3])); phase = 'build'; over = false; picksLeft = 0; clearField(); drive(); layout(); hud(); ui(); }
+// enemies grow about a seventh tougher every wave; brutes lead every fifth wave and a dragon every tenth
+const hpMul = () => 1.7 * Math.pow(1.14, wave - 1), boss = w => w % 10 === 0 ? 'dr' : w % 5 === 0 ? 'br' : '';
 function makeWave() {
-  let b = (3 + 4 * wave + .65 * wave * wave) * (wave === 1 ? .65 : 1) * (1 + .13 * (level - 1)); const q = [], last = wave === WAVES, types = ['zo']; if (level > 1 || wave > 3) types.push('ra'); if (level > 2 && wave > 1) types.push('ro');
+  let b = Math.min(64, 3 + 4 * wave + .3 * wave * wave) * (wave === 1 ? .65 : 1); const q = [], types = ['zo']; if (wave > 3) types.push('ra'); if (wave > 6) types.push('ro');
   const worth = { zo: 1, ra: 1.1, ro: 2.6 }; while (b > 0) { const t = types[Math.floor(Math.random() * types.length)]; q.push(t); b -= worth[t]; }
-  if (last) { if (level % 5 === 0) q.push('dr'); else for (let i = 0; i < 1 + Math.floor(level / 5); i++) q.splice(Math.floor(q.length * (.5 + .5 * Math.random())), 0, 'br'); }
+  if (boss(wave) === 'dr') q.push('dr'); else if (boss(wave)) for (let i = 0; i < Math.min(5, wave / 5); i++) q.splice(Math.floor(q.length * (.5 + .5 * Math.random())), 0, 'br');
   return q;
 }
-function startWave() { if (phase !== 'build' || over) return; wave++; phase = 'fight'; queue = makeWave(); qT = .6; shop(false); tip(wave === WAVES ? (level % 5 === 0 ? 'Last wave: a dragon is coming!' : 'Last wave: brutes are coming!') : ''); audio(); SND.horn(); hud(); ui(); }
-function endWave() {
-  for (const u of units) u.hp = u.max; wall = Math.min(wallMax, wall + wallMax * .15);
-  if (wave >= WAVES) return winLevel(); phase = 'build'; picksLeft = 1; SND.win2(); hud(); offer();
-}
+function startWave() { if (phase !== 'build' || over) return; snap(); wave++; phase = 'fight'; queue = makeWave(); qT = .6; tip(boss(wave) === 'dr' ? 'A dragon is coming!' : boss(wave) ? 'Brutes are coming!' : ''); audio(); SND.horn(); hud(); ui(); }
+function endWave() { for (const u of units) u.hp = u.max; wall = Math.min(wallMax, wall + wallMax * .25); phase = 'build'; picksLeft = 1; S.best = Math.max(S.best, wave); SND.win2(); hud(); offer(); }
 
 /* ---------- choosing gears ---------- */
 let cards = [];
 function deal() {
-  // the first choice of a level is always between troops, so nobody starts a battle with a lone gear
-  const first = wave === 0 && gears.length < 3, pool = first ? [['sword', 1], ['archer', 1], ['wizard', 1]] : [['sword', 5], ['archer', 5], ['cog', 3], ['spin', 3], ['wizard', wave > 0 || level > 1 ? 4 : 0], ['catapult', wave > 1 || level > 2 ? 3 : 0], ['forge', wave > 1 || level > 1 ? 3 : 0]].filter(p => p[1]);
+  // the very first choice is always between troops, so nobody starts a battle with a lone gear
+  const first = wave === 0 && gears.length < 3, pool = first ? [['sword', 1], ['archer', 1], ['wizard', 1]] : [['sword', 5], ['archer', 5], ['spin', 4], ['wizard', wave > 0 ? 4 : 0], ['catapult', wave > 1 ? 3 : 0], ['forge', wave > 1 ? 3 : 0]].filter(p => p[1]);
   cards = []; while (cards.length < 3) { let t = 0; for (const p of pool) t += p[1]; let r = Math.random() * t, i = 0; while ((r -= pool[i][1]) > 0) i++; if (!cards.includes(pool[i][0])) cards.push(pool[i][0]); }
   // after the first wave a spinner is always on offer, until the board has one
   if (!first && wave === 1 && !cards.includes('spin') && !gears.some(g => g.type === 'spin')) cards[2] = 'spin';
@@ -477,18 +476,19 @@ function showCards() {
   $('pick').querySelectorAll('button').forEach((b, i) => { const c = b.firstChild.getContext('2d'); c.translate(66, 66); drawGear(c, { type: cards[i], L: 1, ang: .2, speed: 1, buff: 1 }, 54, true); b.onclick = () => { audio(); choose(i); }; });
   $('reroll').textContent = `Three different gears · ${rerollCost} cogs`; $('reroll').disabled = cogs < rerollCost; $('ovPick').classList.add('show'); ui();
 }
-function choose(i) { addGear(cards[i]); picksLeft--; $('ovPick').classList.remove('show'); hud(); ui(); if (picksLeft > 0) return offer(); if (!$('tip').classList.contains('show')) tip(wave === 0 ? 'Drag gears to move them. Every gear must touch a turning one' : ''); }
+function choose(i) { addGear(cards[i]); picksLeft--; $('ovPick').classList.remove('show'); hud(); ui(); if (phase === 'build' && wave > 0) snap(); if (!$('tip').classList.contains('show')) tip(wave === 0 ? 'Drag gears to move them. Every gear must touch a turning one' : ''); }
 $('reroll').onclick = () => { if (cogs < rerollCost) return SND.no(); cogs -= rerollCost; rerollCost += 2; SND.coin(); deal(); showCards(); hud(); };
 $('bBuy').onclick = () => { audio(); if (phase !== 'build' || cogs < buyCost) return SND.no(); cogs -= buyCost; buyCost = Math.round(buyCost * 1.7); SND.coin(); hud(); offer(); };
 $('bGo').onclick = () => { audio(); startWave(); };
-function ui() { const b = phase === 'build' && !over; $('bGo').hidden = !b; $('bBuy').hidden = !b; $('bGo').textContent = `Start wave ${wave + 1}`; $('bBuy').textContent = `New gear · ${buyCost} cogs`; $('bBuy').disabled = cogs < buyCost; }
+$('bCrank').onclick = () => { audio(); if (phase !== 'build' || cogs < crankCost) return SND.no(); cogs -= crankCost; crankCost = Math.round(crankCost * 1.6); crankL++; drive(); SND.merge(); tip(`The crank now turns ×${+(1 + .25 * crankL).toFixed(2)}`); hud(); ui(); if (wave > 0) snap(); };
+function ui() { const b = phase === 'build' && !over; for (const k of ['bGo', 'bBuy', 'bCrank']) $(k).hidden = !b; $('bGo').textContent = `Start wave ${wave + 1}`; $('bBuy').innerHTML = `New gear<small>${buyCost} cogs</small>`; $('bBuy').disabled = cogs < buyCost; $('bCrank').innerHTML = `Crank +25%<small>${crankCost} cogs</small>`; $('bCrank').disabled = cogs < crankCost; }
 
 /* ---------- the battle ---------- */
 // the field is FW strides wide; y runs from 0 at the tree line down to FH at the wall
 let FH = 8; const gateX = i => FW * (i * 2 + 1) / 6, gateOf = c => c < 2 ? 0 : c > 2 ? 2 : 1;
-const strength = g => Math.pow(1.7, g.L - 1) * g.buff * (1 + .1 * lv('muster'));
+const strength = g => Math.pow(1.7, g.L - 1) * g.buff;
 function spawnUnit(g) { const U = UNIT[GEAR[g.type].unit], k = strength(g), i = gateOf(g.c); units.push({ k: GEAR[g.type].unit, x: gateX(i) + rand(-.3, .3), y: FH + .2, hp: U.hp * k, max: U.hp * k, dmg: U.dmg * k, cd: rand(0, .4), big: 1 + .12 * (g.L - 1), post: gateX(i) + rand(-1.3, 1.3), row: rand(0, .5), ph: Math.random(), atk: 0 }); SND.march(); }
-function spawnFoe(t) { const F = FOE[t], m = hpMul() * (t === 'br' || t === 'dr' ? 1 + .12 * (level - 1) : 1); foes.push({ t, x: t === 'dr' ? FW / 2 : rand(1, FW - 1), y: -.6, hp: F.hp * m, max: F.hp * m, dmg: F.dmg * 1.3 * (1 + .1 * (level - 1)), cd: 0, ph: Math.random(), atk: 0, hurt: 0 }); if (t === 'dr') SND.growl(); }
+function spawnFoe(t) { const F = FOE[t], m = hpMul(); foes.push({ t, x: t === 'dr' ? FW / 2 : rand(1, FW - 1), y: -.6, hp: F.hp * m, max: F.hp * m, dmg: F.dmg * 1.3 * (1 + .09 * (wave - 1)), cd: 0, ph: Math.random(), atk: 0, hurt: 0 }); if (t === 'dr') SND.growl(); }
 function hurt(e, d, src) { if (e.dead) return; const F = FOE[e.t]; if (F.arm && src === 'arrow') d *= F.arm; e.hp -= d; e.hurt = 1; if (e.hp <= 0) { e.dead = true; cogs += F.cogs; slain++; burst(e.x, e.y - .3, e.t === 'br' || e.t === 'dr' ? 16 : 6, e.t === 'ro' ? '#ff9a8a' : '#7fd08a'); pops.push({ s: '+' + F.cogs, x: e.x, y: e.y - .8, t: 0 }); SND.fall(); } }
 function burst(x, y, n, col) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, s = .5 + Math.random() * 1.6; puffs.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, life: .4 + Math.random() * .3, col }); } }
 const near = (list, x, y, ok) => { let b = null, bd = 1e9; for (const o of list) { if (o.dead || ok && !ok(o)) continue; const d = Math.hypot(o.x - x, (o.y - y) * 1.2); if (d < bd) { bd = d; b = o; } } return b && { o: b, d: bd }; };
@@ -518,16 +518,14 @@ function update(dt) {
   for (const p of puffs) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 4 * dt; p.life -= dt; } puffs = puffs.filter(p => p.life > 0); for (const p of pops) p.t += dt; pops = pops.filter(p => p.t < .9);
   if (fight && !queue.length && !foes.length) endWave();
 }
-const gold = () => 20 + 12 * level;
-function winLevel() { over = true; phase = 'done'; const g = gold() + Math.round(wall / wallMax * 10); S.gold += g; S.level = Math.max(S.level, level + 1); save(); SND.win(); hud(); ui();
-  endCard('The keep stands!', `All ${WAVES} waves beaten back.`, `<div>Wall<b>${Math.round(wall / wallMax * 100)}%</b></div><div>Slain<b>${slain}</b></div><div>Gold<b>+${g}</b></div>`, `On to level ${level + 1}`, () => startLevel(level + 1)); }
-function lose() { over = true; phase = 'done'; const g = Math.round(gold() * .25 * (wave - 1) / WAVES) + 3; S.gold += g; save(); SND.lose(); hud(); ui();
-  endCard('The wall has fallen', 'Spend your gold on upgrades, then try again with new gears.', `<div>Wave<b>${wave}/${WAVES}</b></div><div>Slain<b>${slain}</b></div><div>Gold<b>+${g}</b></div>`, 'Try again', () => startLevel(level)); }
+// the wall has fallen: the gears are safe, so rearrange them and fight the same wave again
+function lose() { over = true; phase = 'done'; const w = wave; SND.lose(); hud(); ui();
+  endCard('The wall has fallen', 'Your gears are safe. Move them about, then fight the wave again.', `<div>Wave<b>${w}</b></div><div>Best<b>${S.best}</b></div><div>Slain<b>${slain}</b></div>`, `Try wave ${w} again`, () => { restore(); tip('Try a new arrangement, or merge some gears'); }); }
 
 /* ---------- drawing ---------- */
 let W = 1, H = 1, dpr = 1, u = 30, fieldH = 200, wallH = 50, cell = 60, bx = 0, by = 0; const trees = [];
 function layout() { const st = $('stage'); W = st.clientWidth; H = st.clientHeight; dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  const foot = 62; u = W / FW; wallH = Math.max(34, Math.min(u * 1.5, H * .075)); cell = Math.min(W / (COLS + .5), (H * .47 - foot) / ROWS, 92); const boardH = cell * ROWS + 14; fieldH = H - foot - boardH - wallH; FH = fieldH / u;
+  const foot = 74; u = W / FW; wallH = Math.max(34, Math.min(u * 1.5, H * .075)); cell = Math.min(W / (COLS + .5), (H * .47 - foot) / ROWS, 92); const boardH = cell * ROWS + 14; fieldH = H - foot - boardH - wallH; FH = fieldH / u;
   bx = (W - cell * COLS) / 2 + cell / 2; by = fieldH + wallH + 10 + cell / 2;
   trees.length = 0; let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let y = -.3; y < FH - .6; y += .62) for (const sd of [0, 1]) trees.push({ n: 'tree' + Math.floor(R() * 4), x: sd ? FW - .05 - R() * .5 : .05 + R() * .5, y: y + R() * .3, s: .75 + R() * .4 }); trees.sort((a, b) => a.y - b.y); }
 const px = x => x * u, py = y => y * u;
@@ -538,15 +536,15 @@ function gearPath(c, r, teeth) { c.beginPath(); const n = teeth * 4; for (let i 
 function drawGear(c, g, r, card) {
   const G = GEAR[g.type], on = g.speed > 0 || card, col = on ? G.col : ['#d8d2c8', '#aaa398'];
   c.save(); c.rotate(g.ang); c.fillStyle = 'rgba(60,40,20,.22)'; c.translate(0, r * .07); gearPath(c, r, 10); c.fill(); c.translate(0, -r * .07); c.fillStyle = col[1]; gearPath(c, r, 10); c.fill(); c.fillStyle = col[0]; c.beginPath(); c.arc(0, 0, r * .74, 0, 6.3); c.fill();
-  if (g.type === 'cog' || g.type === 'crank') { c.fillStyle = col[1]; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(Math.cos(i * 1.257) * r * .42, Math.sin(i * 1.257) * r * .42, r * .13, 0, 6.3); c.fill(); } c.beginPath(); c.arc(0, 0, r * .16, 0, 6.3); c.fill(); }
+  if (g.type === 'crank') { c.fillStyle = col[1]; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(Math.cos(i * 1.257) * r * .42, Math.sin(i * 1.257) * r * .42, r * .13, 0, 6.3); c.fill(); } c.beginPath(); c.arc(0, 0, r * .16, 0, 6.3); c.fill(); }
   c.restore();
-  c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(0, 0, r * .6, 0, 6.3); if (g.type !== 'cog' && g.type !== 'crank') c.fill();
+  c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(0, 0, r * .6, 0, 6.3); if (g.type !== 'crank') c.fill();
   c.textAlign = 'center'; c.textBaseline = 'middle';
   if (G.unit || g.type === 'catapult') { const n = G.unit ? G.unit + 'r0' : 'cat', im = IMG[n], a = A[n]; if (im && im.width) { const k = r * (G.unit ? 1.25 : .95) / 110; c.globalAlpha = on ? 1 : .55; c.drawImage(im, -a[1] * k, r * (G.unit ? .42 : .4) - a[2] * k, im.width * k, im.height * k); c.globalAlpha = 1; } }
   else if (g.type === 'spin') { c.font = `900 ${r * .52}px ${FONT}`; c.fillStyle = '#1f6fa8'; c.fillText('×' + G.mult[g.L - 1], 0, r * .03); }
   else if (g.type === 'forge') { c.font = `900 ${r * .4}px ${FONT}`; c.fillStyle = '#a03226'; c.fillText('+' + Math.round((G.buff[g.L - 1] - 1) * 100) + '%', 0, r * .03); }
   else if (g.type === 'crank') { c.save(); c.rotate(g.ang); c.strokeStyle = '#8a5a1a'; c.lineWidth = r * .16; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 0); c.lineTo(r * .62, 0); c.stroke(); c.fillStyle = '#6b4310'; c.beginPath(); c.arc(r * .62, 0, r * .15, 0, 6.3); c.fill(); c.restore(); }
-  if (!card && g.L > 1) for (let i = 0; i < g.L; i++) { c.fillStyle = '#ffd34a'; c.strokeStyle = '#8a5a1a'; c.lineWidth = 1.5; c.beginPath(); c.arc((i - (g.L - 1) / 2) * r * .3, -r * .72, r * .1, 0, 6.3); c.fill(); c.stroke(); }
+  if (!card && g.L > 1) for (let i = 0; i < g.L; i++) { c.fillStyle = '#ffd34a'; c.strokeStyle = '#8a5a1a'; c.lineWidth = 1.5; c.beginPath(); c.arc((i - (g.L - 1) / 2) * r * .25, -r * .72, r * .1, 0, 6.3); c.fill(); c.stroke(); }
 }
 function draw(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -563,7 +561,7 @@ function draw(now) {
   ctx.fillStyle = 'rgba(30,40,20,.2)'; ctx.beginPath(); for (const [, t, o] of L) if (t) { const r = u * (t === 1 && FOE[o.t].big ? .42 : t === 1 && FOE[o.t].fly ? .9 : .27); ctx.moveTo(px(o.x) + r, py(o.y)); ctx.ellipse(px(o.x), py(o.y), r, r * .45, 0, 0, 6.3); } ctx.fill();
   for (const [, t, o] of L) {
     if (t === 0) spr(o.n, o.x, o.y, o.s);
-    else if (t === 1) { const F = FOE[o.t]; if (F.fly) { const k = level % 10 === 0 ? 'bone' : 'red'; spr(`dr-${k}-${o.atk > 0 ? 'B' : Math.floor(now / 250) % 2}`, o.x + .4, o.y - .5 + Math.sin(now / 300) * .08, 1.5); }
+    else if (t === 1) { const F = FOE[o.t]; if (F.fly) { const k = wave % 20 === 0 ? 'bone' : 'red'; spr(`dr-${k}-${o.atk > 0 ? 'B' : Math.floor(now / 250) % 2}`, o.x + .4, o.y - .5 + Math.sin(now / 300) * .08, 1.5); }
       else spr(o.t + (o.atk > 0 ? 'a' + (o.atk > .15 ? 0 : 1) : 'r' + (o.moving ? Math.floor(now / 90 + o.ph * 6) % 6 : 0)), o.x, o.y, F.big || 1);
       if (o.hp < o.max) bar(o.x, o.y - (F.fly ? 2.1 : F.big ? 1.55 : 1.2), o.hp / o.max, '#e0503c', F.big || F.fly ? 1.5 : .8); }
     else { spr(o.k + (o.atk > 0 ? 'a' + (o.atk > .15 ? 0 : 1) : 'r' + (o.moving ? Math.floor(now / 80 + o.ph * 6) % 6 : 0)), o.x, o.y, o.big); if (o.hp < o.max) bar(o.x, o.y - 1.15, o.hp / o.max, '#5fc46a', .8); }
@@ -623,12 +621,9 @@ const SND = {
 };
 
 /* ---------- the shop, the cards and the bar along the top ---------- */
-function shop(on) { if (on !== undefined) $('shop').classList.toggle('show', on && wave === 0);
-  $('shop').innerHTML = Object.keys(UP).map(k => { const p = UP[k], c = cost(k); return `<button class="upg pk-chip" data-k="${k}" ${c > S.gold ? 'disabled' : ''} aria-label="${p.name} level ${lv(k) + 1} for ${c} gold"><i>${p.icon}</i><b>${p.name}</b><small>${p.say(lv(k) + 1)}</small><em>${c}</em></button>`; }).join('');
-  $('shop').querySelectorAll('button').forEach(b => b.onclick = () => { const k = b.dataset.k, c = cost(k); audio(); if (c > S.gold) return SND.no(); S.gold -= c; S.up[k] = lv(k) + 1; save(); SND.merge(); if (wave === 0) { const f = wall / wallMax; wallMax = 300 + 60 * lv('wall'); wall = wallMax * f; if (k === 'chest') cogs += 4; drive(); } shop(); hud(); ui(); }); }
 let tipT = 0; function tip(s) { if (s) $('tip').textContent = s; $('tip').classList.toggle('show', !!s); clearTimeout(tipT); if (s) tipT = setTimeout(() => $('tip').classList.remove('show'), 4200); }
-function hud() { $('lvl').textContent = level; $('wave').textContent = `${Math.max(1, wave)}/${WAVES}`; $('cogs').textContent = cogs; $('gold').textContent = S.gold; }
-function endCard(title, words, stats, btn, act) { $('overT').textContent = title; $('oWords').textContent = words; $('oWords').hidden = false; $('oStats').innerHTML = stats; $('again').textContent = btn; $('redo').hidden = true; $('again').onclick = () => { audio(); $('ovOver').classList.remove('show'); act(); }; $('ovOver').classList.add('show'); }
+function hud() { $('wave').textContent = Math.max(1, wave); $('best').textContent = S.best; $('cogs').textContent = cogs; }
+function endCard(title, words, stats, btn, act) { $('overT').textContent = title; $('oWords').textContent = words; $('oWords').hidden = false; $('oStats').innerHTML = stats; $('again').textContent = btn; $('redo').hidden = false; $('redo').textContent = 'Start a new keep from wave 1'; $('redo').onclick = () => { audio(); $('ovOver').classList.remove('show'); newKeep(); }; $('again').onclick = () => { audio(); $('ovOver').classList.remove('show'); act(); }; $('ovOver').classList.add('show'); }
 
 /* ---------- moving gears about ---------- */
 let drag = null; const spot = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, pegAt = (x, y) => [Math.round((x - bx) / cell), Math.round((y - by) / cell)];
@@ -638,17 +633,16 @@ const drop = e => { if (!drag || drag.id !== e.pointerId) return; const d = drag
   const [c, r] = pegAt(d.x, d.y); if (!inBoard(c, r) || (c === g.c && r === g.r)) return; const o = at(c, r);
   if (!o) { g.c = c; g.r = r; SND.place(); }
   else if (o.type === 'crank') return SND.no();
-  else if (o.type === 'cog' && g.type === 'cog') { o.type = 'spin'; o.pop = 0; gears.splice(gears.indexOf(g), 1); SND.merge(); tip('Two Cogs make a ×1.5 Spinner!'); }
   else if (o.type === g.type && o.L === g.L && g.L < maxL(g.type)) { o.L++; o.pop = 0; o.acc = Math.max(o.acc, g.acc); gears.splice(gears.indexOf(g), 1); SND.merge(); tip(`${GEAR[o.type].name} level ${o.L}!`); }
   else { o.c = g.c; o.r = g.r; g.c = c; g.r = r; SND.place(); }
-  drive(); if (gears.some(q => !q.speed)) tip('A grey gear is not turning: move it next to one that is'); else if (gears.includes(g) && g.by > 1) tip(`Driven by ${g.by} gears: it works ${g.by === 2 ? 'twice' : g.by + ' times'} as often`); };
+  if (phase === 'build' && wave > 0) snap(); drive(); if (gears.some(q => !q.speed)) tip('A grey gear is not turning: move it next to one that is'); else if (gears.includes(g) && g.by > 1) tip(`Driven by ${g.by} gears: it works ${g.by === 2 ? 'twice' : g.by + ' times'} as often`); };
 cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
-BB.leaveRisk = () => wave > 0 && !over;
+BB.leaveRisk = () => phase === 'fight';
 
 let last = 0, hudAt = 0;
 const paused = () => helpOpen() || $('ovOver').classList.contains('show') || $('ovPick').classList.contains('show');
 function tick(dt) { if (!over) update(dt); }
-function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!document.hidden && !BB.asking && !paused()) tick(dt); draw(now); if (now - hudAt > 200) { hudAt = now; hud(); if (phase === 'build') $('bBuy').disabled = cogs < buyCost; } requestAnimationFrame(frame); }
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!document.hidden && !BB.asking && !paused()) tick(dt); draw(now); if (now - hudAt > 200) { hudAt = now; hud(); if (phase === 'build') { $('bBuy').disabled = cogs < buyCost; $('bCrank').disabled = cogs < crankCost; } } requestAnimationFrame(frame); }
 
 /* ---------- theme, sound button, help ---------- */
 // size the page to the screen you can actually see (a phone's address bar changes it), and check again as things settle
@@ -679,9 +673,9 @@ $('ovHelp').addEventListener('pointerdown', e => { if (e.target === $('ovHelp'))
 $('bHelp').onclick = () => $('ovHelp').classList.add('show');
 applyTheme(); renderSound();
 addEventListener('resize', layout); if (window.ResizeObserver) new ResizeObserver(layout).observe($('stage'));
-Promise.all(loading).then(() => { layout(); startLevel(Math.max(1, S.level)); requestAnimationFrame(frame); });
+Promise.all(loading).then(() => { layout(); if (S.run && S.run.gears) { restore(); tip(`Welcome back: wave ${wave + 1} is next`); } else newKeep(); requestAnimationFrame(frame); });
 if (!S.seenHelp) $('ovHelp').classList.add('show');
-if (/[?&]debug\b/.test(location.search)) window.__ck = { get gears() { return gears; }, get units() { return units; }, get foes() { return foes; }, get phase() { return phase; }, get wave() { return wave; }, get wall() { return wall; }, get cogs() { return cogs; }, set cogs(v) { cogs = v; }, get over() { return over; }, get level() { return level; }, get cards() { return cards; }, get S() { return S; }, get queue() { return queue; }, startLevel, startWave, choose, tick, addGear, drive, at, cost, UP, GEAR, peg: (c, r) => { const q = cv.getBoundingClientRect(); return { x: q.left + bx + c * cell, y: q.top + by + r * cell }; } };
+if (/[?&]debug\b/.test(location.search)) window.__ck = { get gears() { return gears; }, get units() { return units; }, get foes() { return foes; }, get phase() { return phase; }, get wave() { return wave; }, get wall() { return wall; }, get cogs() { return cogs; }, set cogs(v) { cogs = v; }, get over() { return over; }, get crankL() { return crankL; }, newKeep, restore, snap, get cards() { return cards; }, get S() { return S; }, get queue() { return queue; }, startWave, choose, tick, addGear, drive, at, GEAR, peg: (c, r) => { const q = cv.getBoundingClientRect(); return { x: q.left + bx + c * cell, y: q.top + by + r * cell }; } };
 })();
 </script>
 <script id="pub-kit-says">
