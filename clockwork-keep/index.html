@@ -235,7 +235,7 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>🃏</div><h3>Choose a gear</h3><p>Before each wave, <b>pick one of three gears</b>. It lands on the board next to a turning gear. Cogs from fallen enemies buy extra gears, or speed up the crank by a quarter each time.</p></section>
     <section class="pk-step"><div class=pk-step-art>👆</div><h3>Arrange the board</h3><p><b>Drag</b> gears to move or swap them, even mid-battle. A gear must touch a turning one, or it goes grey and stops.</p></section>
     <section class="pk-step"><div class=pk-step-art>✨</div><h3>Make them better</h3><p>Drop a gear on its <b>twin</b> to merge them into a stronger one, up to level 5. A <b>Spinner</b> makes the gears after it turn ×2, and a <b>Forge</b> strengthens troops made beside it.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🔁</div><h3>Two drivers, twice the troops</h3><p>A troop gear is set off by <b>every turning gear that touches it</b>. Put turning gears on two sides and it works twice as often; the number under it shows how many it makes each second.</p></section>
+    <section class="pk-step"><div class=pk-step-art>⛔</div><h3>No rings</h3><p>Gears that join up in a <b>closed ring</b> jam, and nothing past them turns. Keep your gears branching out from the crank like a tree.</p></section>
     <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Hold the wall</h3><p>The waves never end and <b>your gears stay</b>. Brutes lead every fifth wave and a dragon every tenth. If the wall falls, you keep your gears and fight that wave again.</p></section>
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
@@ -412,31 +412,37 @@ const at = (c, r) => gears.find(g => g.c === c && g.r === r), inBoard = (c, r) =
 const NB = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // the crank turns its neighbours, they turn theirs, and a spinner speeds up whatever it drives
 const outOf = (g, sp) => sp * (g.type === 'spin' ? GEAR.spin.mult[g.L - 1] : 1);
-// how fast every gear turns, as if `skip` weren't on the board. Follow every chain out from the crank: a gear hands its own
-// speed to each neighbour, a spinner hands on its speed times its number, and each gear keeps the fastest turn it is offered.
-// A chain never runs back through a gear already in it, so two spinners can't wind each other up for ever
-function solve(skip) {
-  const sp = new Map(), k = gears.find(g => g.type === 'crank'); if (!k) return sp; sp.set(k, 1 + .25 * crankL); const seen = new Set([k]);
-  (function walk(g) { const out = outOf(g, sp.get(g)); for (const [dc, dr] of NB) { const n = at(g.c + dc, g.r + dr); if (!n || n === skip || seen.has(n) || out <= (sp.get(n) || 0) + 1e-9) continue; sp.set(n, out); seen.add(n); walk(n); seen.delete(n); } })(k);
+// gears that join up in a closed ring can't turn: each would be pushed two ways at once. Walk out from the crank, noting for
+// each gear the earliest gear its branch can get back to by another way. If a branch can get back to where it was reached
+// from, or earlier, that join is part of a ring, and the gears at both ends of it are jammed
+function findRings() {
+  const num = new Map(), low = new Map(); let t = 0; for (const g of gears) g.jam = false; const k = gears.find(g => g.type === 'crank'); if (!k) return;
+  (function visit(g, from) { num.set(g, ++t); low.set(g, t);
+    for (const [dc, dr] of NB) { const n = at(g.c + dc, g.r + dr); if (!n || n === from) continue;
+      if (num.has(n)) low.set(g, Math.min(low.get(g), num.get(n)));
+      else { visit(n, g); low.set(g, Math.min(low.get(g), low.get(n))); if (low.get(n) <= num.get(g)) g.jam = n.jam = true; } } })(k, null);
+}
+// how fast every gear turns. With no rings there is one way from the crank to each gear: it hands its speed along, and a
+// spinner hands on its speed times its number
+function solve() {
+  const sp = new Map(), k = gears.find(g => g.type === 'crank'); if (!k || k.jam) return sp; sp.set(k, 1 + .25 * crankL);
+  (function walk(g) { const out = outOf(g, sp.get(g)); for (const [dc, dr] of NB) { const n = at(g.c + dc, g.r + dr); if (!n || n.jam || sp.has(n)) continue; sp.set(n, out); walk(n); } })(k);
   return sp;
 }
 function drive() {
-  const sp = solve(null); for (const g of gears) { g.speed = sp.get(g) || 0; g.power = g.speed; g.by = g.speed ? 1 : 0; }
-  // a gear that makes something is set off by every turning gear that touches it, so two drivers make it work twice as often.
-  // A neighbour only counts if it would still turn without this gear: a gear can't be driven by what it drives
-  for (const g of gears) { if (!GEAR[g.type].rate || !g.speed) continue; const m = solve(g); let p = 0, by = 0; for (const [dc, dr] of NB) { const n = at(g.c + dc, g.r + dr); if (n && m.get(n)) { p += outOf(n, m.get(n)); by++; } } g.power = p; g.by = by; }
+  findRings(); const sp = solve(); for (const g of gears) { g.speed = sp.get(g) || 0; g.power = g.speed; }
   for (const g of gears) { g.buff = 1; for (const [dc, dr] of NB) { const n = at(g.c + dc, g.r + dr); if (n && n.type === 'forge') g.buff = Math.max(g.buff, GEAR.forge.buff[n.L - 1]); } }
 }
 const maxL = t => t === 'crank' ? 1 : 5;
-function freePeg() {   // the empty peg nearest the crank that something turning can reach
+function freePeg() {   // the empty peg nearest the crank that touches exactly one gear, a turning one, so it can't close a ring
   let best = null, bd = 1e9; const k = gears.find(g => g.type === 'crank');
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { if (at(c, r)) continue; if (!NB.some(([dc, dr]) => { const n = at(c + dc, r + dr); return n && n.speed > 0; })) continue; const d = Math.abs(c - k.c) + Math.abs(r - k.r) + r * .01; if (d < bd) { bd = d; best = [c, r]; } }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { if (at(c, r)) continue; const n = NB.map(([dc, dr]) => at(c + dc, r + dr)).filter(Boolean); if (n.length !== 1 || !n[0].speed) continue; const d = Math.abs(c - k.c) + Math.abs(r - k.r) + r * .01; if (d < bd) { bd = d; best = [c, r]; } }
   return best;
 }
 function addGear(type) {
   const p = freePeg(); if (p) { gears.push({ c: p[0], r: p[1], type, L: 1, ang: Math.random() * 6, acc: .5, speed: 0, buff: 1, pop: 0 }); drive(); SND.place(); return true; }
-  const m = gears.find(g => g.type === type && g.L < maxL(type)); if (m) { m.L++; m.pop = 0; drive(); SND.merge(); tip(`No room: joined another ${GEAR[type].name}`); return true; }
-  cogs += 5; tip('No room on the board: sold for 5 cogs'); SND.coin(); return false;
+  const m = gears.find(g => g.type === type && g.L < maxL(type)); if (m) { m.L++; m.pop = 0; drive(); SND.merge(); tip(`No free peg that wouldn't close a ring: joined another ${GEAR[type].name}`); return true; }
+  cogs += 5; tip('No free peg that wouldn\'t close a ring: sold for 5 cogs'); SND.coin(); return false;
 }
 
 /* ---------- the keep: waves without end, and the gears stay ---------- */
@@ -554,7 +560,7 @@ function draw(now) {
   ctx.fillStyle = '#d3b878'; ctx.fillRect(0, fieldH + wallH - 2, W, H); ctx.fillStyle = '#c4a766';
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { ctx.save(); ctx.translate(bx + c * cell, by + r * cell); gearPath(ctx, cell * .2, 6); ctx.fill(); ctx.restore(); }
   for (const g of gears) { if (drag && drag.g === g && drag.moved) continue; ctx.save(); ctx.translate(bx + g.c * cell, by + g.r * cell); const s = .6 + .4 * g.pop; ctx.scale(s, s); drawGear(ctx, g, cell * .52); ctx.restore(); }
-  for (const g of gears) { const G = GEAR[g.type]; if (g.type === 'crank' && g.speed === 1 || drag && drag.g === g && drag.moved) continue; const x1 = n => (+n.toFixed(2)) + '', s = !g.speed ? 'not turning' : G.rate ? x1(G.rate * g.power) + '/s' : g.type === 'spin' ? 'gives ×' + x1(outOf(g, g.speed)) : '×' + x1(g.speed), x = bx + g.c * cell, y = by + g.r * cell + cell * .4; ctx.font = `800 ${Math.max(10, cell * .17)}px ${FONT}`; const w = ctx.measureText(s).width + 10; ctx.fillStyle = g.speed ? 'rgba(50,36,24,.82)' : 'rgba(170,60,45,.9)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - cell * .11, w, cell * .22, cell * .11) : ctx.rect(x - w / 2, y - cell * .11, w, cell * .22); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(s, x, y + 1); }
+  for (const g of gears) { const G = GEAR[g.type]; if (g.type === 'crank' && g.speed === 1 || drag && drag.g === g && drag.moved) continue; const x1 = n => (+n.toFixed(2)) + '', s = g.jam ? 'jammed' : !g.speed ? 'not turning' : G.rate ? x1(G.rate * g.power) + '/s' : g.type === 'spin' ? 'gives ×' + x1(outOf(g, g.speed)) : '×' + x1(g.speed), x = bx + g.c * cell, y = by + g.r * cell + cell * .4; ctx.font = `800 ${Math.max(10, cell * .17)}px ${FONT}`; const w = ctx.measureText(s).width + 10; ctx.fillStyle = g.speed ? 'rgba(50,36,24,.82)' : 'rgba(170,60,45,.9)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - cell * .11, w, cell * .22, cell * .11) : ctx.rect(x - w / 2, y - cell * .11, w, cell * .22); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(s, x, y + 1); }
   // the field: trees, then everyone by how far down they stand
   const L = []; for (const t of trees) L.push([t.y, 0, t]); for (const e of foes) L.push([e.y + (FOE[e.t].fly ? 3 : 0), 1, e]); for (const o of units) L.push([o.y, 2, o]); L.sort((a, b) => a[0] - b[0]);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, fieldH + wallH * .5); ctx.clip();
@@ -635,7 +641,7 @@ const drop = e => { if (!drag || drag.id !== e.pointerId) return; const d = drag
   else if (o.type === 'crank') return SND.no();
   else if (o.type === g.type && o.L === g.L && g.L < maxL(g.type)) { o.L++; o.pop = 0; o.acc = Math.max(o.acc, g.acc); gears.splice(gears.indexOf(g), 1); SND.merge(); tip(`${GEAR[o.type].name} level ${o.L}!`); }
   else { o.c = g.c; o.r = g.r; g.c = c; g.r = r; SND.place(); }
-  if (phase === 'build' && wave > 0) snap(); drive(); if (gears.some(q => !q.speed)) tip('A grey gear is not turning: move it next to one that is'); else if (gears.includes(g) && g.by > 1) tip(`Driven by ${g.by} gears: it works ${g.by === 2 ? 'twice' : g.by + ' times'} as often`); };
+  if (phase === 'build' && wave > 0) snap(); drive(); if (gears.some(q => q.jam)) { tip('Gears in a closed ring jam: move one out to break the ring'); SND.no(); } else if (gears.some(q => !q.speed)) tip('A grey gear is not turning: move it next to one that is'); };
 cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
 BB.leaveRisk = () => phase === 'fight';
 
@@ -673,7 +679,7 @@ $('ovHelp').addEventListener('pointerdown', e => { if (e.target === $('ovHelp'))
 $('bHelp').onclick = () => $('ovHelp').classList.add('show');
 applyTheme(); renderSound();
 addEventListener('resize', layout); if (window.ResizeObserver) new ResizeObserver(layout).observe($('stage'));
-Promise.all(loading).then(() => { layout(); if (S.run && S.run.gears) { restore(); tip(`Welcome back: wave ${wave + 1} is next`); } else newKeep(); requestAnimationFrame(frame); });
+Promise.all(loading).then(() => { layout(); if (S.run && S.run.gears) { restore(); tip(gears.some(g => g.jam) ? 'New rule: gears in a closed ring jam. Move one out to break the ring' : `Welcome back: wave ${wave + 1} is next`); } else newKeep(); requestAnimationFrame(frame); });
 if (!S.seenHelp) $('ovHelp').classList.add('show');
 if (/[?&]debug\b/.test(location.search)) window.__ck = { get gears() { return gears; }, get units() { return units; }, get foes() { return foes; }, get phase() { return phase; }, get wave() { return wave; }, get wall() { return wall; }, get cogs() { return cogs; }, set cogs(v) { cogs = v; }, get over() { return over; }, get crankL() { return crankL; }, newKeep, restore, snap, get cards() { return cards; }, get S() { return S; }, get queue() { return queue; }, startWave, choose, tick, addGear, drive, at, GEAR, peg: (c, r) => { const q = cv.getBoundingClientRect(); return { x: q.left + bx + c * cell, y: q.top + by + r * cell }; } };
 })();
