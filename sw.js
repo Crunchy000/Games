@@ -10,7 +10,7 @@
    - offline: with no connection, pages come from the saved copy, and a page that was never saved falls back to the home page
    - background sync ('bb-save'): finishes saving anything the offline copy is missing, once the connection is back
    - periodic sync ('bb-refresh', about daily, installed app only): checks for a new version and tops up the saved copy */
-const VERSION = 'games-55e2e6c133af';
+const VERSION = 'games-32f0fbdbc6b4';
 const STAMPED = 'bb-stamped';
 const FILES = [
   './',
