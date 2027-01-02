@@ -241,6 +241,7 @@ html, body { overscroll-behavior:none; }
   </div>
   <p class="credit">3D models and sounds by Kenney (kenney.nl), CC0.</p>
   <div class="row2"><button class="btn pk-btn" data-close>Let's play</button></div>
+  <button class="link" id="bNew">Start a new keep from wave 1</button>
 </div></div>
 
 <div class="ov" id="ovPick"><div class="card pk-card">
@@ -496,6 +497,10 @@ function choose(i) { addGear(cards[i]); if (strain < 1 && !gears.some(g => g.jam
 $('reroll').onclick = () => { if (cogs < rerollCost) return SND.no(); cogs -= rerollCost; rerollCost += 2; SND.coin(); deal(); showCards(); hud(); };
 $('bBuy').onclick = () => { audio(); if (phase !== 'build' || cogs < buyCost) return SND.no(); cogs -= buyCost; buyCost = Math.round(buyCost * 1.7); SND.coin(); hud(); offer(); };
 $('bGo').onclick = () => { audio(); startWave(); };
+// starting again: two taps, so a slip of the finger can't wipe a keep
+let newT = 0; const newLabel = () => { $('bNew').textContent = 'Start a new keep from wave 1'; $('bNew').dataset.sure = ''; };
+$('bNew').onclick = () => { audio(); clearTimeout(newT); if (!$('bNew').dataset.sure) { $('bNew').dataset.sure = '1'; $('bNew').textContent = 'Tap again to wipe this keep and start afresh'; newT = setTimeout(newLabel, 4000); return; }
+  newLabel(); $('ovHelp').classList.remove('show'); $('ovOver').classList.remove('show'); $('ovPick').classList.remove('show'); newKeep(); tip('A new keep: wave 1'); };
 $('bCrank').onclick = () => { audio(); if (phase !== 'build' || cogs < crankCost) return SND.no(); cogs -= crankCost; crankCost = Math.round(crankCost * 1.6); crankL++; drive(); SND.merge(); tip(`The crank now has ${crankPower()} power`); hud(); ui(); if (wave > 0) snap(); };
 function ui() { const b = phase === 'build' && !over; for (const k of ['bGo', 'bBuy', 'bCrank']) $(k).hidden = !b; $('bGo').textContent = `Start wave ${wave + 1}`; $('bBuy').innerHTML = `New gear<small>${buyCost} cogs</small>`; $('bBuy').disabled = cogs < buyCost; $('bCrank').innerHTML = `Power +3<small>${crankCost} cogs</small>`; $('bCrank').disabled = cogs < crankCost; }
 
