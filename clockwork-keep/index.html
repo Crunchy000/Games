@@ -232,7 +232,7 @@ html, body { overscroll-behavior:none; }
   <h2>Clockwork Keep</h2>
   <div class="pk-steps">
     <section class="pk-step"><div class=pk-step-art>⚙️</div><h3>Gears make your army</h3><p>The yellow <b>crank</b> turns every gear joined to it. A turning <b>troop gear</b> sends soldiers out through the three gates in turn.</p></section>
-    <section class="pk-step"><div class=pk-step-art>🃏</div><h3>Choose a gear</h3><p>Before each wave, <b>pick one of three gears</b>. It lands on the board next to a turning gear. Cogs from fallen enemies buy extra gears and more crank power.</p></section>
+    <section class="pk-step"><div class=pk-step-art>🃏</div><h3>Choose a gear</h3><p>You start with a bare crank and <b>two gears of your choosing</b>. Before each wave after that, <b>pick one of three gears</b>. It lands on the board next to a turning gear. Cogs from fallen enemies buy extra gears and more crank power.</p></section>
     <section class="pk-step"><div class=pk-step-art>👆</div><h3>Arrange the board</h3><p><b>Drag</b> gears to move or swap them, even mid-battle. A gear must touch a turning one, or it goes grey and stops.</p></section>
     <section class="pk-step"><div class=pk-step-art>✨</div><h3>Make them better</h3><p>Drop a gear on its <b>twin</b> to merge them into a stronger one, up to level 5. A <b>Spinner</b> makes the gears after it turn ×2, and a <b>Forge</b> strengthens troops made beside it.</p></section>
     <section class="pk-step"><div class=pk-step-art>💪</div><h3>Mind the crank's power</h3><p>Every troop gear takes <b>power</b> to turn, and more the faster it spins. Ask for more than the crank has and <b>everything slows down</b>. A merged gear is stronger for the same power, and cogs buy the crank more.</p></section>
@@ -461,7 +461,7 @@ const mk = (c, r, type, L) => ({ c, r, type, L: L || 1, ang: Math.random() * 6, 
 function clearField() { units = []; foes = []; shots = []; puffs = []; pops = []; queue = []; }
 function newKeep() {
   wave = 0; phase = 'build'; over = false; wallMax = wall = WALL; cogs = 0; rerollCost = 3; buyCost = 12; crankL = 0; crankCost = 15; slain = 0; time = 0;
-  gears = [mk(2, 2, 'crank'), mk(2, 1, 'sword')]; clearField(); drive(); layout(); S.run = null; save(); hud(); picksLeft = 1; offer();
+  gears = [mk(2, 2, 'crank')]; clearField(); drive(); layout(); S.run = null; save(); hud(); picksLeft = 2; offer();   // a bare crank and two gears of your choosing
 }
 // the keep is written down before every wave, so a lost wave or a closed page starts again from there
 const snap = () => { S.run = { wave, wall: Math.round(wall), cogs, rerollCost, buyCost, crankL, crankCost, slain, gears: gears.map(g => [g.c, g.r, g.type, g.L]) }; S.best = Math.max(S.best, wave); save(); };
@@ -481,7 +481,7 @@ function endWave() { for (const u of units) u.hp = u.max; wall = Math.min(wallMa
 /* ---------- choosing gears ---------- */
 let cards = [];
 function deal() {
-  // the very first choice is always between troops, so nobody starts a battle with a lone gear
+  // the two opening choices are always between troops, so nobody starts a battle without an army
   const first = wave === 0 && gears.length < 3, pool = first ? [['sword', 1], ['archer', 1], ['wizard', 1]] : [['sword', 5], ['archer', 5], ['spin', 4], ['wizard', wave > 0 ? 4 : 0], ['catapult', wave > 1 ? 3 : 0], ['forge', wave > 1 ? 3 : 0]].filter(p => p[1]);
   cards = []; while (cards.length < 3) { let t = 0; for (const p of pool) t += p[1]; let r = Math.random() * t, i = 0; while ((r -= pool[i][1]) > 0) i++; if (!cards.includes(pool[i][0])) cards.push(pool[i][0]); }
   // after the first wave a spinner is always on offer, until the board has one
@@ -493,7 +493,7 @@ function showCards() {
   $('pick').querySelectorAll('button').forEach((b, i) => { const c = b.firstChild.getContext('2d'); c.translate(66, 66); drawGear(c, { type: cards[i], L: 1, ang: .2, speed: 1, buff: 1 }, 54, true); b.onclick = () => { audio(); choose(i); }; });
   $('reroll').textContent = `Three different gears · ${rerollCost} cogs`; $('reroll').disabled = cogs < rerollCost; $('ovPick').classList.add('show'); ui();
 }
-function choose(i) { addGear(cards[i]); if (strain < 1 && !gears.some(g => g.jam) && !$('tip').classList.contains('show')) tip(`The crank is straining: everything turns at ${Math.round(strain * 100)}%. Merge gears or buy more power`); picksLeft--; $('ovPick').classList.remove('show'); hud(); ui(); if (phase === 'build' && wave > 0) snap(); if (!$('tip').classList.contains('show')) tip(wave === 0 ? 'Drag gears to move them. Every gear must touch a turning one' : ''); }
+function choose(i) { addGear(cards[i]); if (strain < 1 && !gears.some(g => g.jam) && !$('tip').classList.contains('show')) tip(`The crank is straining: everything turns at ${Math.round(strain * 100)}%. Merge gears or buy more power`); picksLeft--; $('ovPick').classList.remove('show'); hud(); ui(); if (picksLeft > 0) return offer(); if (phase === 'build' && wave > 0) snap(); if (!$('tip').classList.contains('show')) tip(wave === 0 ? 'Drag gears to move them. Every gear must touch a turning one' : ''); }
 $('reroll').onclick = () => { if (cogs < rerollCost) return SND.no(); cogs -= rerollCost; rerollCost += 2; SND.coin(); deal(); showCards(); hud(); };
 $('bBuy').onclick = () => { audio(); if (phase !== 'build' || cogs < buyCost) return SND.no(); cogs -= buyCost; buyCost = Math.round(buyCost * 1.7); SND.coin(); hud(); offer(); };
 $('bGo').onclick = () => { audio(); startWave(); };
