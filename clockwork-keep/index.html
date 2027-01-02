@@ -230,7 +230,7 @@ html, body { overscroll-behavior:none; }
     <section class="pk-step"><div class=pk-step-art>⚙️</div><h3>Gears make your army</h3><p>The yellow <b>crank</b> turns every gear joined to it. A turning <b>troop gear</b> sends soldiers out through the gate above it.</p></section>
     <section class="pk-step"><div class=pk-step-art>🃏</div><h3>Choose a gear</h3><p>Before each wave, <b>pick one of three gears</b>. It lands on the board next to a turning gear. Cogs from fallen enemies buy extra gears.</p></section>
     <section class="pk-step"><div class=pk-step-art>👆</div><h3>Arrange the board</h3><p><b>Drag</b> gears to move or swap them, even mid-battle. A gear must touch a turning one, or it goes grey and stops.</p></section>
-    <section class="pk-step"><div class=pk-step-art>✨</div><h3>Make them better</h3><p>Drop a gear on its <b>twin</b> to merge them into a stronger one. A <b>Spinner</b> speeds up the gears after it, and a <b>Forge</b> strengthens troops made beside it.</p></section>
+    <section class="pk-step"><div class=pk-step-art>✨</div><h3>Make them better</h3><p>Drop a gear on its <b>twin</b> to merge them into a stronger one; two plain Cogs make a Spinner. A <b>Spinner</b> speeds up the gears after it, and a <b>Forge</b> strengthens troops made beside it.</p></section>
     <section class="pk-step"><div class=pk-step-art>🔁</div><h3>Two drivers, twice the troops</h3><p>A troop gear is set off by <b>every turning gear that touches it</b>. Put turning gears on two sides and it works twice as often; the number under it shows how many it makes each second.</p></section>
     <section class="pk-step"><div class=pk-step-art>🏰</div><h3>Hold the wall</h3><p>Beat <b>six waves</b> before the wall falls to win gold for lasting upgrades. The last wave brings brutes, and every fifth level a dragon.</p></section>
   </div>
@@ -396,7 +396,7 @@ const GEAR = {
   archer:   { name: 'Archers', col: ['#9fdc9a', '#58b064'], unit: 'ar', rate: .15, desc: 'Shoot from behind the fighters' },
   wizard:   { name: 'Wizards', col: ['#cfa6f2', '#9a62d0'], unit: 'wz', rate: .1, desc: 'Magic that bursts among the enemy' },
   catapult: { name: 'Catapult', col: ['#f2b98a', '#d5844a'], rate: .13, desc: 'Lobs boulders from the wall' },
-  cog:      { name: 'Cog', col: ['#d9d3c8', '#a9a194'], desc: 'Passes the turn along', flat: true },
+  cog:      { name: 'Cog', col: ['#d9d3c8', '#a9a194'], desc: 'Passes the turn along. Two merge into a Spinner', flat: true },
   spin:     { name: 'Spinner', col: ['#8fd0f5', '#3f9bd6'], mult: [1.5, 2, 2.5], desc: 'Gears after it turn faster' },
   forge:    { name: 'Forge', col: ['#f59a8a', '#cc5040'], buff: [1.4, 1.8, 2.2], desc: 'Troops made beside it are stronger' },
 };
@@ -439,7 +439,7 @@ function freePeg() {   // the empty peg nearest the crank that something turning
 }
 function addGear(type) {
   const p = freePeg(); if (p) { gears.push({ c: p[0], r: p[1], type, L: 1, ang: Math.random() * 6, acc: .5, speed: 0, buff: 1, pop: 0 }); drive(); SND.place(); return true; }
-  const m = gears.find(g => g.type === type && g.L < maxL(type)); if (m) { m.L++; m.pop = 0; drive(); SND.merge(); tip(`No room: joined another ${GEAR[type].name}`); return true; }
+  const m = gears.find(g => g.type === type && (type === 'cog' || g.L < maxL(type))); if (m) { if (type === 'cog') m.type = 'spin'; else m.L++; m.pop = 0; drive(); SND.merge(); tip(`No room: joined another ${GEAR[type].name}`); return true; }
   cogs += 5; tip('No room on the board: sold for 5 cogs'); SND.coin(); return false;
 }
 
@@ -556,7 +556,7 @@ function draw(now) {
   ctx.fillStyle = '#d3b878'; ctx.fillRect(0, fieldH + wallH - 2, W, H); ctx.fillStyle = '#c4a766';
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { ctx.save(); ctx.translate(bx + c * cell, by + r * cell); gearPath(ctx, cell * .2, 6); ctx.fill(); ctx.restore(); }
   for (const g of gears) { if (drag && drag.g === g && drag.moved) continue; ctx.save(); ctx.translate(bx + g.c * cell, by + g.r * cell); const s = .6 + .4 * g.pop; ctx.scale(s, s); drawGear(ctx, g, cell * .52); ctx.restore(); }
-  for (const g of gears) { const G = GEAR[g.type]; if (g.type === 'crank' && g.speed === 1 || drag && drag.g === g && drag.moved) continue; const x1 = n => (+n.toFixed(2)) + '', s = !g.speed ? 'not turning' : G.rate ? x1(G.rate * g.power) + '/s' : '×' + x1(g.speed), x = bx + g.c * cell, y = by + g.r * cell + cell * .4; ctx.font = `800 ${Math.max(10, cell * .17)}px ${FONT}`; const w = ctx.measureText(s).width + 10; ctx.fillStyle = g.speed ? 'rgba(50,36,24,.82)' : 'rgba(170,60,45,.9)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - cell * .11, w, cell * .22, cell * .11) : ctx.rect(x - w / 2, y - cell * .11, w, cell * .22); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(s, x, y + 1); }
+  for (const g of gears) { const G = GEAR[g.type]; if (g.type === 'crank' && g.speed === 1 || drag && drag.g === g && drag.moved) continue; const x1 = n => (+n.toFixed(2)) + '', s = !g.speed ? 'not turning' : G.rate ? x1(G.rate * g.power) + '/s' : g.type === 'spin' ? 'gives ×' + x1(outOf(g, g.speed)) : '×' + x1(g.speed), x = bx + g.c * cell, y = by + g.r * cell + cell * .4; ctx.font = `800 ${Math.max(10, cell * .17)}px ${FONT}`; const w = ctx.measureText(s).width + 10; ctx.fillStyle = g.speed ? 'rgba(50,36,24,.82)' : 'rgba(170,60,45,.9)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - cell * .11, w, cell * .22, cell * .11) : ctx.rect(x - w / 2, y - cell * .11, w, cell * .22); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(s, x, y + 1); }
   // the field: trees, then everyone by how far down they stand
   const L = []; for (const t of trees) L.push([t.y, 0, t]); for (const e of foes) L.push([e.y + (FOE[e.t].fly ? 3 : 0), 1, e]); for (const o of units) L.push([o.y, 2, o]); L.sort((a, b) => a[0] - b[0]);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, fieldH + wallH * .5); ctx.clip();
@@ -638,6 +638,7 @@ const drop = e => { if (!drag || drag.id !== e.pointerId) return; const d = drag
   const [c, r] = pegAt(d.x, d.y); if (!inBoard(c, r) || (c === g.c && r === g.r)) return; const o = at(c, r);
   if (!o) { g.c = c; g.r = r; SND.place(); }
   else if (o.type === 'crank') return SND.no();
+  else if (o.type === 'cog' && g.type === 'cog') { o.type = 'spin'; o.pop = 0; gears.splice(gears.indexOf(g), 1); SND.merge(); tip('Two Cogs make a ×1.5 Spinner!'); }
   else if (o.type === g.type && o.L === g.L && g.L < maxL(g.type)) { o.L++; o.pop = 0; o.acc = Math.max(o.acc, g.acc); gears.splice(gears.indexOf(g), 1); SND.merge(); tip(`${GEAR[o.type].name} level ${o.L}!`); }
   else { o.c = g.c; o.r = g.r; g.c = c; g.r = r; SND.place(); }
   drive(); if (gears.some(q => !q.speed)) tip('A grey gear is not turning: move it next to one that is'); else if (gears.includes(g) && g.by > 1) tip(`Driven by ${g.by} gears: it works ${g.by === 2 ? 'twice' : g.by + ' times'} as often`); };
